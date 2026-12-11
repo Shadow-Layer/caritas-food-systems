@@ -1,11 +1,16 @@
 import bcrypt from "bcryptjs";
 import pg from "pg";
+import { isSyntheticSeedGuarded } from "../lib/policy/syntheticSeed";
 
 async function main() {
+  const databaseUrl =
+    process.env.DATABASE_URL ??
+    "postgresql://caritas:caritas@127.0.0.1:5432/caritas";
+  if (!isSyntheticSeedGuarded(process.env.ALLOW_SYNTHETIC_SEED, databaseUrl)) {
+    throw new Error("Refusing seed: explicit local synthetic-seed guard is required.");
+  }
   const pool = new pg.Pool({
-    connectionString:
-      process.env.DATABASE_URL ??
-      "postgresql://caritas:caritas@127.0.0.1:5432/caritas",
+    connectionString: databaseUrl,
   });
   const client = await pool.connect();
   try {

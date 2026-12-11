@@ -3,7 +3,7 @@
 - Worktree: `Shadow-Layer/caritas-food-systems`
 - SHA reference: `0905a90180a792bda26b0ce2e358bdf20f451425`
 - Test database: local disposable PostgreSQL 16 on `127.0.0.1:5432`
-- Unit tests: 8 passed
+- Unit tests: 10 passed
 - PostgreSQL integration test: 1 passed
 - Type-check: passed
 - Production build: passed

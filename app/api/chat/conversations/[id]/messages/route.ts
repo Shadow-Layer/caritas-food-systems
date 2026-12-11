@@ -13,12 +13,12 @@ export async function GET(
   if (!session?.user) return NextResponse.json({ error: "Sign-in required" }, { status: 401 });
   const userId = (session.user as { id: string }).id;
   const result = await pool.query(
-    "select id,buyer_id,provider_id from conversations where id=$1",
+    "select c.id,c.buyer_id,p.user_id as provider_user_id from conversations c join providers p on p.id=c.provider_id where c.id=$1",
     [params.id],
   );
   const conversation = result.rows[0];
   if (!conversation) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!canAccessConversation([conversation.buyer_id, conversation.provider_id], userId)) {
+  if (!canAccessConversation([conversation.buyer_id, conversation.provider_user_id], userId)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const messages = await pool.query(
@@ -36,12 +36,12 @@ export async function POST(
   if (!session?.user) return NextResponse.json({ error: "Sign-in required" }, { status: 401 });
   const userId = (session.user as { id: string }).id;
   const result = await pool.query(
-    "select id,buyer_id,provider_id from conversations where id=$1",
+    "select c.id,c.buyer_id,p.user_id as provider_user_id from conversations c join providers p on p.id=c.provider_id where c.id=$1",
     [params.id],
   );
   const conversation = result.rows[0];
   if (!conversation) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!canAccessConversation([conversation.buyer_id, conversation.provider_id], userId)) {
+  if (!canAccessConversation([conversation.buyer_id, conversation.provider_user_id], userId)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const body = await request.json();

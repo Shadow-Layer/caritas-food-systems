@@ -7,12 +7,16 @@ const connectionString =
 
 async function main() {
   const pool = new pg.Pool({ connectionString });
-  const sql = await fs.readFile(
-    new URL("../db/migrations/001-foundation.sql", import.meta.url),
-    "utf8",
-  );
-
-  await pool.query(sql);
+  const migrationDirectory = new URL("../db/migrations/", import.meta.url);
+  const entries = await fs.readdir(migrationDirectory, { withFileTypes: true });
+  const files = entries
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".sql"))
+    .map((entry) => entry.name)
+    .sort();
+  for (const file of files) {
+    const sql = await fs.readFile(new URL(`../db/migrations/${file}`, import.meta.url), "utf8");
+    await pool.query(sql);
+  }
   await pool.end();
   console.log("Migrations applied.");
 }

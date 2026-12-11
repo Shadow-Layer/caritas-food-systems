@@ -14,7 +14,7 @@ podman run -d --name caritas-postgres \
 
 npm install
 npm run db:migrate
-npm run db:seed
+ALLOW_SYNTHETIC_SEED=true npm run db:seed
 cp .env.example .env
 npm run dev
 ```

@@ -22,3 +22,21 @@ export function canAccessConversation(
 ) {
   return participantIds.includes(actingUserId);
 }
+
+export function canCreateConversation(
+  listing: {
+    status: string;
+    withdrawnAt: string | null;
+    expiresAt: string | null;
+    inAppChat: boolean;
+  },
+  now = new Date(),
+) {
+  return (
+    listing.status === "PUBLISHED" &&
+    !listing.withdrawnAt &&
+    Boolean(listing.expiresAt) &&
+    new Date(listing.expiresAt!).getTime() > now.getTime() &&
+    listing.inAppChat
+  );
+}

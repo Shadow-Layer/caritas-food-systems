@@ -33,6 +33,17 @@ export const authOptions: NextAuthOptions = {
         token.userId = user.id;
         token.role = (user as { role?: string }).role;
       }
+      if (token.userId) {
+        const result = await pool.query(
+          "select role,deactivated_at from users where id=$1",
+          [token.userId],
+        );
+        if (!result.rows[0] || result.rows[0].deactivated_at) {
+          token.role = "deactivated";
+        } else {
+          token.role = result.rows[0].role;
+        }
+      }
       return token;
     },
     async session({ session, token }) {

@@ -19,7 +19,11 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     if ((error as { code?: string }).code === "23505") {
-      return NextResponse.json({ error: "One editable review per provider" }, { status: 409 });
+      await pool.query(
+        "update reviews set body=$3,rating=$4,updated_at=now() where provider_id=$1 and reviewer_id=$2",
+        [body.providerId, userId, body.body, body.rating],
+      );
+      return NextResponse.json({ status: "UPDATED" });
     }
     throw error;
   }

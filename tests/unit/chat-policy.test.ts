@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   canAcceptChatRequest,
   canAccessConversation,
+  canCreateConversation,
 } from "../../lib/policy/chat";
 
 test("only pending unexpired requests are accepted by the provider", () => {
@@ -35,4 +36,19 @@ test("only pending unexpired requests are accepted by the provider", () => {
 test("conversation access is limited to buyer and provider", () => {
   assert.equal(canAccessConversation(["buyer-1", "provider-1"], "buyer-1"), true);
   assert.equal(canAccessConversation(["buyer-1", "provider-1"], "staff-1"), false);
+});
+
+test("conversation creation requires the listing to remain eligible", () => {
+  assert.equal(canCreateConversation({
+    status: "PUBLISHED",
+    withdrawnAt: null,
+    expiresAt: "2026-12-12T18:00:00Z",
+    inAppChat: true,
+  }, new Date("2026-12-12T17:59:59Z")), true);
+  assert.equal(canCreateConversation({
+    status: "PUBLISHED",
+    withdrawnAt: "2026-12-12T17:00:00Z",
+    expiresAt: "2026-12-12T18:00:00Z",
+    inAppChat: true,
+  }, new Date("2026-12-12T17:59:59Z")), false);
 });
