@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  channelOnlyPolicyAllowsListing,
+  withdrawChannel,
+} from "../../lib/policy/contact";
+
+test("channel-only provisional policy keeps eligible listing public", () => {
+  assert.equal(channelOnlyPolicyAllowsListing(true), true);
+  assert.equal(channelOnlyPolicyAllowsListing(false), false);
+});
+
+test("channel withdrawal removes only the selected public channel", () => {
+  const contact = {
+    phone: "+263770000001",
+    phoneConsent: true,
+    sms: "+263770000001",
+    smsConsent: true,
+  };
+  assert.deepEqual(withdrawChannel(contact, "phone"), {
+    phone: null,
+    phoneConsent: false,
+    sms: "+263770000001",
+    smsConsent: true,
+  });
+});

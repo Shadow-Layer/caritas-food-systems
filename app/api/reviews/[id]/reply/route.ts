@@ -1,0 +1,31 @@
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { pool } from "@/lib/db";
+import { canReplyToReview } from "@/lib/policy/trust";
+
+export async function POST(
+  request: Request,
+  { params }: { params: { id: string } },
+) {
+  const session = await getServerSession(authOptions);
+  const role = (session?.user as { role?: string } | undefined)?.role;
+  if (!session?.user || role !== "provider") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  const review = await pool.query(
+    "select r.provider_id,p.user_id from reviews r join providers p on p.id=r.provider_id where r.id=$1",
+    [params.id],
+  );
+  const row = review.rows[0];
+  if (!row || !canReplyToReview(row.provider_id, row.provider_id) || row.user_id !== (session.user as { id: string }).id) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  const body = await request.json();
+  if (!body.body?.trim()) return NextResponse.json({ error: "Reply required" }, { status: 400 });
+  await pool.query(
+    "insert into review_replies(review_id,provider_id,body) values($1,$2,$3) on conflict(review_id) do update set body=excluded.body,updated_at=now()",
+    [params.id, row.provider_id, body.body.trim()],
+  );
+  return NextResponse.json({ status: "PUBLISHED" });
+}
