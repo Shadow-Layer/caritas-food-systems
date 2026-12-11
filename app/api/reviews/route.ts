@@ -1,0 +1,27 @@
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { pool } from "@/lib/db";
+import { randomUUID } from "node:crypto";
+
+export async function POST(request: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) return NextResponse.json({ error: "Sign-in required" }, { status: 401 });
+  const body = await request.json();
+  if (!body.providerId || !body.body || body.rating < 1 || body.rating > 5) {
+    return NextResponse.json({ error: "Invalid review" }, { status: 400 });
+  }
+  const userId = (session.user as { id: string }).id;
+  try {
+    await pool.query(
+      "insert into reviews(id,provider_id,reviewer_id,body,rating) values($1,$2,$3,$4,$5)",
+      [randomUUID(), body.providerId, userId, body.body, body.rating],
+    );
+  } catch (error) {
+    if ((error as { code?: string }).code === "23505") {
+      return NextResponse.json({ error: "One editable review per provider" }, { status: 409 });
+    }
+    throw error;
+  }
+  return NextResponse.json({ status: "PUBLISHED" });
+}
