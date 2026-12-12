@@ -15,11 +15,27 @@ async function main() {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query("TRUNCATE messages, conversations, chat_requests, assisted_enquiries, forum_posts, private_reports, reviews, listing_events, listing_contacts, listings, providers, users, wards RESTART IDENTITY CASCADE");
+    await client.query("TRUNCATE messages, conversations, chat_requests, assisted_enquiries, forum_posts, private_reports, reviews, listing_events, listing_contacts, listings, providers, users, wards, ward_register_imports RESTART IDENTITY CASCADE");
 
     await client.query(
-      "INSERT INTO wards (id,district,label) VALUES ($1,'Rushinga',$2),($3,'Mbire',$4)",
-      ["synthetic-rushinga-1", "Ward 1 (fictional)", "synthetic-mbire-1", "Ward 1 (fictional)"],
+      `INSERT INTO ward_register_imports(version,source,rights,status,row_count)
+       VALUES ($1,$2,$3,'synthetic',2)`,
+      [
+        "synthetic-fixtures-v1",
+        "synthetic seed fixture",
+        "Fictional illustrative fixtures only; no authority or real ward coverage claimed.",
+      ],
+    );
+    await client.query(
+      `INSERT INTO wards (id,district,label,source,import_version)
+       VALUES ($1,'Rushinga',$2,$3,$5),($4,'Mbire',$2,$3,$5)`,
+      [
+        "synthetic-rushinga-1",
+        "Ward 1 (fictional)",
+        "synthetic seed fixture",
+        "synthetic-mbire-1",
+        "synthetic-fixtures-v1",
+      ],
     );
 
     const passwordHash = await bcrypt.hash("fixture-only-password", 12);

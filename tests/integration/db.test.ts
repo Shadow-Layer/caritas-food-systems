@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { getPublicListing, searchPublicListings } from "../../lib/domain/listings";
+import { importWardRegister } from "../../scripts/import-wards";
 
 const connectionString =
   process.env.DATABASE_URL ??
@@ -15,11 +16,53 @@ test("fresh database has the relational foundation", async () => {
       "select table_name from information_schema.tables where table_schema = 'public'",
     );
     const tables = result.rows.map((row) => row.table_name);
-    for (const table of ["wards", "users", "providers", "listings"]) {
+    for (const table of ["wards", "ward_register_imports", "users", "providers", "listings"]) {
       assert.ok(tables.includes(table), `missing table ${table}`);
     }
   } finally {
     await pool.end();
+  }
+});
+
+test("ward import persists stable IDs and synthetic provenance atomically", async () => {
+  const setup = new pg.Pool({ connectionString });
+  const client = await setup.connect();
+  const version = `test-${randomUUID()}`;
+  const register = {
+    version,
+    source: "synthetic test fixture",
+    rights: "Fictional data for local testing; no authority or real coverage claimed.",
+    wards: [
+      { id: `synthetic-rushinga-${version}`, district: "Rushinga", label: `Ward 1 ${version}` },
+      { id: `synthetic-mbire-${version}`, district: "Mbire", label: `Ward 1 ${version}` },
+    ],
+  };
+  try {
+    await client.query("BEGIN");
+    const rowCount = await importWardRegister(client, register);
+    const imported = await client.query(
+      `select i.source,i.rights,i.status,i.row_count,w.id,w.district,w.label,w.source as ward_source
+       from ward_register_imports i
+       join wards w on w.import_version=i.version
+       where i.version=$1
+       order by w.district`,
+      [version],
+    );
+    assert.equal(rowCount, 2);
+    assert.equal(imported.rows.length, 2);
+    assert.equal(imported.rows[0].status, "synthetic");
+    assert.equal(imported.rows[0].source, register.source);
+    assert.equal(imported.rows[0].rights, register.rights);
+    assert.equal(imported.rows[0].row_count, 2);
+    assert.deepEqual(
+      imported.rows.map((row) => row.id).sort(),
+      register.wards.map((ward) => ward.id).sort(),
+    );
+    assert.ok(imported.rows.every((row) => row.ward_source === register.source));
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+    await setup.end();
   }
 });
 

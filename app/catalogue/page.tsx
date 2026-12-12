@@ -1,4 +1,5 @@
 import { searchPublicListings } from "@/lib/domain/listings";
+import { listWards } from "@/lib/domain/wards";
 
 export default async function CataloguePage({
   searchParams,
@@ -6,14 +7,20 @@ export default async function CataloguePage({
   searchParams: Promise<{ q?: string; district?: string; ward?: string; category?: string }>;
 }) {
   const filters = await searchParams;
-  const listings = await searchPublicListings(filters);
+  const district = filters.district === "Rushinga" || filters.district === "Mbire"
+    ? filters.district
+    : "";
+  const [listings, wards] = await Promise.all([
+    searchPublicListings(filters),
+    listWards(district),
+  ]);
   return (
     <section>
       <h1>Catalogue</h1>
       <form className="filters" method="get">
         <label>Keyword<input name="q" defaultValue={filters.q ?? ""} /></label>
         <label>District
-          <select name="district" defaultValue={filters.district ?? ""}>
+          <select name="district" defaultValue={district}>
             <option value="">Any district</option>
             <option value="Rushinga">Rushinga</option>
             <option value="Mbire">Mbire</option>
@@ -22,8 +29,11 @@ export default async function CataloguePage({
         <label>Ward
           <select name="ward" defaultValue={filters.ward ?? ""}>
             <option value="">Any ward</option>
-            <option value="synthetic-rushinga-1">Rushinga · Ward 1 (fictional)</option>
-            <option value="synthetic-mbire-1">Mbire · Ward 1 (fictional)</option>
+            {wards.map((ward) => (
+              <option value={ward.id} key={ward.id}>
+                {district ? ward.label : `${ward.district} · ${ward.label}`}
+              </option>
+            ))}
           </select>
         </label>
         <label>Category
