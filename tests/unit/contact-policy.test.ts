@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   channelOnlyPolicyAllowsListing,
   withdrawChannel,
+  isValidConsentNumber,
 } from "../../lib/policy/contact";
 
 test("channel-only provisional policy keeps eligible listing public", () => {
@@ -23,4 +24,11 @@ test("channel withdrawal removes only the selected public channel", () => {
     sms: "+263770000001",
     smsConsent: true,
   });
+});
+
+test("phone consent accepts normal Zimbabwean and international local forms", () => {
+  assert.equal(isValidConsentNumber("+263771234567"), true);
+  assert.equal(isValidConsentNumber("263771234567"), true);
+  assert.equal(isValidConsentNumber("0771234567"), true);
+  assert.equal(isValidConsentNumber("phone"), false);
 });

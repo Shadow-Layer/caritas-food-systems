@@ -11,7 +11,7 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const result = await pool.query(
-    "select id,provider_id,listing_id,status,created_at from private_reports where status!='CLOSED' order by created_at",
+    "select id,provider_id,listing_id,body,status,created_at from private_reports where status!='CLOSED' order by created_at",
   );
   return NextResponse.json({ reports: result.rows });
 }

@@ -12,7 +12,7 @@ export default async function StaffPage() {
     "select id,title,status,category,ward_id,created_at from listings where status='SUBMITTED' or status='PENDING_CORRECTION' order by created_at",
   );
   const reports = await pool.query(
-    "select id,status,created_at from private_reports where status!='CLOSED' order by created_at",
+    "select id,status,body,created_at from private_reports where status!='CLOSED' order by created_at",
   );
   return (
     <section>
@@ -24,7 +24,7 @@ export default async function StaffPage() {
       )}
       <h2>Private reports</h2>
       {reports.rows.length === 0 ? <p>No open reports.</p> : (
-        <ul>{reports.rows.map((report) => <li key={report.id}>{report.id} — {report.status}</li>)}</ul>
+        <ul>{reports.rows.map((report) => <li key={report.id}>{report.id} — {report.status}<br />{report.body}</li>)}</ul>
       )}
     </section>
   );

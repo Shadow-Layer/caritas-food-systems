@@ -24,4 +24,18 @@ test("synthetic seed refuses non-local database URLs", () => {
     ),
     false,
   );
+  assert.equal(
+    isSyntheticSeedGuarded(
+      "true",
+      "postgresql://caritas:caritas@db.example.test:5432/caritas",
+    ),
+    false,
+  );
+  assert.equal(
+    isSyntheticSeedGuarded(
+      "true",
+      "postgresql://caritas:caritas@[::1]:5432/caritas",
+    ),
+    true,
+  );
 });

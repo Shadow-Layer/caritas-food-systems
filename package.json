@@ -13,7 +13,8 @@
     "test:e2e": "playwright test",
     "verify": "npm run lint && npm run type-check && npm test",
     "db:migrate": "node --import tsx scripts/migrate.ts",
-    "db:seed": "ALLOW_SYNTHETIC_SEED=true node --import tsx scripts/seed.ts"
+    "db:seed": "ALLOW_SYNTHETIC_SEED=true node --import tsx scripts/seed.ts",
+    "db:backup-restore": "bash scripts/backup-restore-smoke.sh"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

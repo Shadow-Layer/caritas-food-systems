@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { pool } from "@/lib/db";
+import { isValidConsentNumber } from "@/lib/policy/contact";
 
 export async function POST(
   request: Request,
@@ -24,7 +25,7 @@ export async function POST(
   if (!owner.rows[0]) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const value = typeof body.value === "string" ? body.value.trim() : "";
   const consent = body.consent === true;
-  if (consent && !/^\\+?[0-9]{7,15}$/.test(value)) {
+  if (consent && !isValidConsentNumber(value)) {
     return NextResponse.json({ error: "Invalid contact number" }, { status: 400 });
   }
   const column = channel;

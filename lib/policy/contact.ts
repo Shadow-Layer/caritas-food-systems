@@ -18,3 +18,9 @@ export function withdrawChannel<
   }
   return { ...contact };
 }
+
+export function isValidConsentNumber(value: string) {
+  const trimmed = value.trim();
+  if (!/^\+?[0-9]{7,15}$/.test(trimmed)) return false;
+  return true;
+}

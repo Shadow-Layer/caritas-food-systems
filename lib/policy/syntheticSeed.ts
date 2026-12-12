@@ -3,9 +3,14 @@ export function isSyntheticSeedGuarded(
   databaseUrl: string,
 ) {
   if (guardValue !== "true" && guardValue !== "ALLOW_SYNTHETIC_SEED=true") return false;
-  return (
-    databaseUrl.includes("127.0.0.1") ||
-    databaseUrl.includes("localhost") ||
-    databaseUrl.includes("postgresql://caritas:")
-  );
+  try {
+    const url = new URL(databaseUrl);
+    const hostname = url.hostname === "[::1]" ? "::1" : url.hostname;
+    return (
+      url.protocol === "postgresql:" &&
+      ["127.0.0.1", "::1", "localhost"].includes(hostname)
+    );
+  } catch {
+    return false;
+  }
 }

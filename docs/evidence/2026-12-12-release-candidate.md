@@ -3,7 +3,7 @@
 - Worktree: `Shadow-Layer/caritas-food-systems`
 - SHA reference: `0905a90180a792bda26b0ce2e358bdf20f451425`
 - Test database: local disposable PostgreSQL 16 on `127.0.0.1:5432`
-- Unit tests: 17 passed
+- Unit tests: 19 passed
 - PostgreSQL integration test: 1 passed
 - Type-check: passed
 - Lint: passed
@@ -12,7 +12,7 @@
 - Public API privacy smoke: passed; no phone/SMS/WhatsApp fields returned
 - Staff route smoke: unauthenticated route returned 307 redirect
 - Browser chat journey: buyer PENDING request then provider ACCEPTED it in separate authenticated contexts
-- Backup/restore smoke: dump restored to `caritas_restore_continue`; 2 listings and 2 published listings returned
+- Backup/restore smoke: `bash scripts/backup-restore-smoke.sh caritas-postgres caritas_restore_smoke` restored 2 listings and 2 published listings
 
 Caveats:
 
