@@ -44,3 +44,20 @@ Production MFA and production mail delivery remain intentionally unimplemented. 
 - Unit tests: `npm test` → `# tests 31`, `# pass 31`, `# fail 0`.
 - TypeScript: `npm run type-check` → exit code `0`.
 - Lint: `npm run lint` → `✔ No ESLint warnings or errors` (Next.js reports the existing `next lint` deprecation notice).
+
+## Registration JSON parser follow-up
+
+### Fix
+
+The registration route now catches JSON parsing failures and requires a non-null, non-array object before reading account fields. Malformed or non-object bodies return `400` JSON. The Playwright regression covers malformed `{` and non-object `null` registration bodies, along with malformed recovery and recovery-reset bodies.
+
+### Test command and output
+
+- Red phase:
+  `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3001 DATABASE_URL=postgresql://caritas:caritas@127.0.0.1:55433/caritas npx playwright test --workers=1 --grep 'account lifecycle APIs reject'`
+  Output: `1 failed`; `/api/auth/register` returned `500` instead of expected `400`.
+- Green phase, same command:
+  Output: `1 passed (3.4s)`.
+- `npm test`: `# tests 31`, `# pass 31`, `# fail 0`.
+- `npm run type-check`: exit code `0`.
+- `npm run lint`: `✔ No ESLint warnings or errors` (with the existing Next.js `next lint` deprecation notice).

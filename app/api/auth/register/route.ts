@@ -12,14 +12,23 @@ export async function POST(request: Request) {
   )) {
     return NextResponse.json({ error: "Synthetic registration is local-only." }, { status: 503 });
   }
-  const body = await request.json();
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json({ error: "Invalid JSON request." }, { status: 400 });
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request." }, { status: 400 });
+  }
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
-  const role = body.role;
+  const role = typeof body.role === "string" ? body.role : "";
   const providerName = typeof body.providerName === "string" ? body.providerName.trim() : "";
   const wardId = typeof body.wardId === "string" ? body.wardId : "";
-  const providerType = body.providerType;
+  const providerType = typeof body.providerType === "string" ? body.providerType : "";
   if (
     !isSyntheticTestEmail(email) ||
     !name ||

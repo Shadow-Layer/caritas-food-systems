@@ -21,11 +21,17 @@ test("public API does not expose private contact values", async ({ request }) =>
   expect(body).not.toContain("sms");
 });
 
-test("recovery APIs reject malformed JSON with 400", async ({ request }) => {
-  for (const endpoint of ["/api/auth/recovery", "/api/auth/recovery/reset"]) {
+test("account lifecycle APIs reject malformed or non-object JSON with 400", async ({ request }) => {
+  const cases = [
+    { endpoint: "/api/auth/register", body: "{" },
+    { endpoint: "/api/auth/register", body: "null" },
+    { endpoint: "/api/auth/recovery", body: "{" },
+    { endpoint: "/api/auth/recovery/reset", body: "{" },
+  ];
+  for (const { endpoint, body } of cases) {
     const response = await request.post(endpoint, {
       headers: { "Content-Type": "application/json" },
-      data: "{",
+      data: body,
     });
     expect(response.status(), endpoint).toBe(400);
   }
