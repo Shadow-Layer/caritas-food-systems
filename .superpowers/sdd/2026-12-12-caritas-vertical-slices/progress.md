@@ -53,3 +53,17 @@ Task 5: complete (commit 65e3b96)
 - Full Playwright UI suite passes 16/16 on the mobile viewport.
 - Chat enquiry, accept/decline, replay, expiration, participant messaging and nonparticipant denial are implemented and browser-verified.
 - Review create/edit/reply, private report, and forum moderation remain separate surfaces and pass browser verification.
+
+Task 6: complete (commit 533225c)
+- Goods and services use environment-configurable freshness defaults of 7 and 30 days.
+- Read-time listing eligibility remains the public-source rule even if housekeeping fails.
+- Unit and integration suites pass after centralising interval configuration.
+
+Task 7: complete (commit d0081d1)
+- Private JPEG/PNG quarantine, 5 MB validation, Sharp metadata stripping and staff approve/withdraw routes are implemented.
+- Public media delivery requires approved status and an eligible published, unexpired listing.
+
+Task 8: complete (commit 0b0655a)
+- Health/readiness, environment validation, Dockerfile and Docker Compose app configuration are implemented.
+- Production build, dependency audit, backup/restore smoke and 16/16 production Playwright journeys pass.
+- README, runbook, manual journey, release checklist, evidence and RTM are updated; institutional and operational approvals remain blocked.
