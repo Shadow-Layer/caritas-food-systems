@@ -21,6 +21,30 @@ test("public API does not expose private contact values", async ({ request }) =>
   expect(body).not.toContain("sms");
 });
 
+test("provider workspace exposes submission fields and kind-specific controls", async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto("/auth/login");
+  await page.getByLabel("Email").fill("provider@example.test");
+  await page.getByLabel("Password").fill("fixture-only-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(/\/(|inbox)$/);
+  await page.goto("/provider");
+  await expect(page.getByRole("heading", { name: "Provider workspace" })).toBeVisible();
+  await expect(page.getByLabel("Listing kind")).toBeVisible();
+  await expect(page.getByLabel("Title")).toBeVisible();
+  await expect(page.getByLabel("Phone number")).toBeVisible();
+  await expect(page.getByLabel("SMS number")).toBeVisible();
+  await expect(page.getByLabel("WhatsApp number")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Submit listing" })).toBeVisible();
+  await page.getByLabel("Listing kind").selectOption("goods");
+  await expect(page.getByLabel("Quantity")).toBeVisible();
+  await page.getByLabel("Listing kind").selectOption("service");
+  await expect(page.getByLabel("Service area")).toBeVisible();
+  await expect(page.getByLabel("Availability")).toBeVisible();
+  await context.close();
+});
+
 test("account lifecycle APIs reject malformed or non-object JSON with 400", async ({ request }) => {
   const cases = [
     { endpoint: "/api/auth/register", body: "{" },

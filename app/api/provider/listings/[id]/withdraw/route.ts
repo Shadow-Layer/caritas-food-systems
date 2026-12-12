@@ -29,6 +29,14 @@ export async function POST(
       [id],
     );
     await client.query(
+      `update listing_contacts set
+        phone=null,sms=null,whatsapp=null,
+        phone_consent=false,sms_consent=false,whatsapp_consent=false,
+        in_app_chat=false,consent_updated_at=now()
+       where listing_id=$1`,
+      [id],
+    );
+    await client.query(
       "insert into listing_events(listing_id,actor_id,action,reason) values($1,$2,'withdrawn','Provider withdrawal')",
       [id, userId],
     );

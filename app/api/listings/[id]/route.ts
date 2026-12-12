@@ -8,5 +8,12 @@ export async function GET(
   const { id } = await params;
   const listing = await getPublicListing(id);
   if (!listing) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json({ listing });
+  const safeListing = { ...listing };
+  delete (safeListing as Partial<typeof listing>).phone;
+  delete (safeListing as Partial<typeof listing>).sms;
+  delete (safeListing as Partial<typeof listing>).whatsapp;
+  delete (safeListing as Record<string, unknown>).phone_consent;
+  delete (safeListing as Record<string, unknown>).sms_consent;
+  delete (safeListing as Record<string, unknown>).whatsapp_consent;
+  return NextResponse.json({ listing: safeListing });
 }

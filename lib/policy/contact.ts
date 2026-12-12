@@ -8,6 +8,8 @@ export function withdrawChannel<
     phoneConsent: boolean;
     sms: string | null;
     smsConsent: boolean;
+    whatsapp?: string | null;
+    whatsappConsent?: boolean;
   },
 >(contact: T, channel: "phone" | "sms" | "whatsapp") {
   if (channel === "phone") {
@@ -16,7 +18,7 @@ export function withdrawChannel<
   if (channel === "sms") {
     return { ...contact, sms: null, smsConsent: false };
   }
-  return { ...contact };
+  return { ...contact, whatsapp: null, whatsappConsent: false };
 }
 
 export function isValidConsentNumber(value: string) {

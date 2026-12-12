@@ -1,0 +1,43 @@
+# Task 3 Report
+
+## Summary
+
+Implemented the provider workspace and listing controls for goods and services, while preserving the existing public eligibility policy and API contracts.
+
+## Implemented
+
+- Added a server-rendered `/provider` dashboard scoped to the signed-in provider.
+- Added a visible provider listing submission form with:
+  - goods and service kind selection
+  - kind-specific quantity/unit and service-area/availability fields
+  - ward, category, title, description, price, and public route controls
+  - separate phone, SMS, and WhatsApp values and consent checkboxes
+  - in-app chat consent
+  - visible validation/action feedback
+- Added `/provider/listings/[id]` with owner-only listing detail controls.
+- Added visible status, rejection/correction feedback, reconfirm, and withdraw actions.
+- Added an owner-protected provider reconfirm API.
+- Hardened provider withdraw to clear all external and in-app public route values.
+- Added public detail call/SMS/WhatsApp handoff links only for consented channel values.
+- Added an explicit no-direct-route state when no public handoff is available.
+- Removed private channel values and consent metadata from public detail/list API responses.
+- Preserved public listing eligibility, expiry, withdrawn, and provider-deactivation policy.
+- Added unit coverage for WhatsApp withdrawal behavior.
+- Added browser assertions for the provider form, goods/service fields, and public contact-value suppression.
+
+## Verification
+
+- `npm run verify`: passed
+  - lint passed
+  - TypeScript passed
+  - 32 unit tests passed
+- `npm run test:integration`: passed, 4 integration tests
+- Targeted Playwright: passed
+  - provider workspace form/kind assertion
+  - public API private-contact assertion
+
+## Concerns
+
+- The public detail page exposes only individually consented external channels; public APIs deliberately omit channel values and consent metadata.
+- Reconfirm is restricted to currently published listings and refuses withdrawn listings.
+- Browser infrastructure required a local PostgreSQL container and stable NextAuth environment variables during verification.

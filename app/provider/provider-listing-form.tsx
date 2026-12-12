@@ -1,0 +1,115 @@
+"use client";
+
+import { useState } from "react";
+
+type Ward = { id: string; district: string; label: string };
+
+export default function ProviderListingForm({ wards }: { wards: Ward[] }) {
+  const [kind, setKind] = useState("goods");
+  const [feedback, setFeedback] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmitting(true);
+    setFeedback("");
+    const form = new FormData(event.currentTarget);
+    const inAppChat = form.get("inAppChat") === "on";
+    const body: Record<string, unknown> = {
+      kind,
+      category: form.get("category"),
+      title: form.get("title"),
+      description: form.get("description"),
+      wardId: form.get("wardId"),
+      inAppChat,
+      phone: form.get("phone"),
+      phoneConsent: form.get("phoneConsent") === "on",
+      sms: form.get("sms"),
+      smsConsent: form.get("smsConsent") === "on",
+      whatsapp: form.get("whatsapp"),
+      whatsappConsent: form.get("whatsappConsent") === "on",
+    };
+    if (kind === "goods") {
+      body.quantity = Number(form.get("quantity"));
+      body.unit = form.get("unit");
+    } else {
+      body.serviceArea = form.get("serviceArea");
+      body.availability = form.get("availability");
+    }
+    const response = await fetch("/api/provider/listings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const result = await response.json();
+    setSubmitting(false);
+    if (!response.ok) {
+      setFeedback(result.error ?? "Unable to submit listing.");
+      return;
+    }
+    setFeedback("Listing submitted for review.");
+  }
+
+  return (
+    <form className="filters" onSubmit={submit}>
+      <label>
+        Listing kind
+        <select name="kind" value={kind} onChange={(event) => setKind(event.target.value)}>
+          <option value="goods">Goods</option>
+          <option value="service">Service</option>
+        </select>
+      </label>
+      <label>Title<input name="title" required maxLength={160} /></label>
+      <label>Category
+        <select name="category" required key={kind} defaultValue={kind === "goods" ? "goats" : "livestock_services"}>
+          {kind === "goods" ? (
+            <>
+              <option value="goats">Goats</option>
+              <option value="chickens">Chickens</option>
+              <option value="produce">Produce</option>
+            </>
+          ) : (
+            <option value="livestock_services">Livestock services</option>
+          )}
+        </select>
+      </label>
+      <label>Ward
+        <select name="wardId" required>
+          {wards.map((ward) => (
+            <option key={ward.id} value={ward.id}>{ward.district} · {ward.label}</option>
+          ))}
+        </select>
+      </label>
+      <label>Description<textarea name="description" maxLength={4000} /></label>
+      {kind === "goods" ? (
+        <>
+          <label>Quantity<input name="quantity" type="number" min="1" step="1" required /></label>
+          <label>Unit<input name="unit" required placeholder="goats, bags, crates" /></label>
+        </>
+      ) : (
+        <>
+          <label>Service area<input name="serviceArea" required /></label>
+          <label>Availability<input name="availability" required /></label>
+        </>
+      )}
+      <fieldset>
+        <legend>Phone consent</legend>
+        <label>Phone number<input name="phone" type="tel" /></label>
+        <label><input name="phoneConsent" type="checkbox" /> Consent to display phone contact</label>
+      </fieldset>
+      <fieldset>
+        <legend>SMS consent</legend>
+        <label>SMS number<input name="sms" type="tel" /></label>
+        <label><input name="smsConsent" type="checkbox" /> Consent to display SMS contact</label>
+      </fieldset>
+      <fieldset>
+        <legend>WhatsApp consent</legend>
+        <label>WhatsApp number<input name="whatsapp" type="tel" /></label>
+        <label><input name="whatsappConsent" type="checkbox" /> Consent to display WhatsApp contact</label>
+      </fieldset>
+      <label><input name="inAppChat" type="checkbox" /> Enable in-app chat</label>
+      <button type="submit" disabled={submitting}>{submitting ? "Submitting…" : "Submit listing"}</button>
+      {feedback && <p className={feedback.includes("submitted") ? "notice" : "error"} role="status">{feedback}</p>}
+    </form>
+  );
+}

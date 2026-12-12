@@ -9,5 +9,15 @@ export async function GET(request: Request) {
     ward: searchParams.get("ward") ?? undefined,
     category: searchParams.get("category") ?? undefined,
   });
-  return NextResponse.json({ listings });
+  const safeListings = listings.map((listing) => {
+    const safeListing = { ...listing };
+    delete (safeListing as Partial<typeof listing>).phone;
+    delete (safeListing as Partial<typeof listing>).sms;
+    delete (safeListing as Partial<typeof listing>).whatsapp;
+    delete (safeListing as Record<string, unknown>).phone_consent;
+    delete (safeListing as Record<string, unknown>).sms_consent;
+    delete (safeListing as Record<string, unknown>).whatsapp_consent;
+    return safeListing;
+  });
+  return NextResponse.json({ listings: safeListings });
 }

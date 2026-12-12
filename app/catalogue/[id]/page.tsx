@@ -24,10 +24,22 @@ export default async function ListingDetail({
       {listing.expires_at && <p>Current until: {new Date(listing.expires_at).toISOString()}</p>}
       {listing.kind === "service" && <p>Service area: {listing.service_area}<br />Availability: {listing.availability}</p>}
       <p className="notice">Enquiry only — no transaction is processed here.</p>
-      {listing.in_app_chat ? (
-        <a className="button" href="/auth/login?callbackUrl=/inbox">Sign in to send an enquiry</a>
-      ) : (
-        <p>No direct route is currently available.</p>
+      <div className="actions">
+        {listing.in_app_chat && (
+          <a className="button" href="/auth/login?callbackUrl=/inbox">Sign in to send an enquiry</a>
+        )}
+        {listing.phone && (
+          <a className="button secondary" href={`tel:${listing.phone}`}>Call provider</a>
+        )}
+        {listing.sms && (
+          <a className="button secondary" href={`sms:${listing.sms}`}>Send SMS</a>
+        )}
+        {listing.whatsapp && (
+          <a className="button secondary" href={`https://wa.me/${listing.whatsapp.replace(/[^0-9]/g, "")}`}>WhatsApp provider</a>
+        )}
+      </div>
+      {!listing.in_app_chat && !listing.phone && !listing.sms && !listing.whatsapp && (
+        <p className="notice">No direct route is currently available.</p>
       )}
     </article>
   );

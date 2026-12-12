@@ -32,3 +32,22 @@ test("phone consent accepts normal Zimbabwean and international local forms", ()
   assert.equal(isValidConsentNumber("0771234567"), true);
   assert.equal(isValidConsentNumber("phone"), false);
 });
+
+test("whatsapp withdrawal removes only the selected public channel", () => {
+  const contact = {
+    phone: null,
+    phoneConsent: false,
+    sms: "+263771234567",
+    smsConsent: true,
+    whatsapp: "+263771234567",
+    whatsappConsent: true,
+  };
+  assert.deepEqual(withdrawChannel(contact, "whatsapp"), {
+    phone: null,
+    phoneConsent: false,
+    sms: "+263771234567",
+    smsConsent: true,
+    whatsapp: null,
+    whatsappConsent: false,
+  });
+});

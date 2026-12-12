@@ -5,6 +5,7 @@ import { pool } from "@/lib/db";
 import { randomUUID } from "node:crypto";
 import { canSubmitListing, type ApplicationRole } from "@/lib/policy/roles";
 import { isValidDateOnly } from "@/lib/policy/listingInput";
+import { isValidConsentNumber } from "@/lib/policy/contact";
 
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
@@ -63,6 +64,19 @@ export async function POST(request: Request) {
   ) {
     return NextResponse.json({ error: "Invalid listing fields" }, { status: 400 });
   }
+  const phoneConsent = body.phoneConsent === true;
+  const smsConsent = body.smsConsent === true;
+  const whatsappConsent = body.whatsappConsent === true;
+  const phone = typeof body.phone === "string" ? body.phone.trim() : "";
+  const sms = typeof body.sms === "string" ? body.sms.trim() : "";
+  const whatsapp = typeof body.whatsapp === "string" ? body.whatsapp.trim() : "";
+  if (
+    (phoneConsent && !isValidConsentNumber(phone)) ||
+    (smsConsent && !isValidConsentNumber(sms)) ||
+    (whatsappConsent && !isValidConsentNumber(whatsapp))
+  ) {
+    return NextResponse.json({ error: "Invalid contact number" }, { status: 400 });
+  }
   const userId = (session.user as { id: string }).id;
   const provider = await pool.query("select id from providers where user_id=$1 limit 1", [userId]);
   if (!provider.rows[0]) return NextResponse.json({ error: "Provider profile required" }, { status: 403 });
@@ -93,8 +107,19 @@ export async function POST(request: Request) {
       ],
     );
     await client.query(
-      "insert into listing_contacts(listing_id,phone,sms,whatsapp,phone_consent,sms_consent,whatsapp_consent,in_app_chat) values($1,null,null,null,false,false,false,$2)",
-      [id, body.inAppChat === true],
+      `insert into listing_contacts(
+        listing_id,phone,sms,whatsapp,phone_consent,sms_consent,whatsapp_consent,in_app_chat
+      ) values($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [
+        id,
+        phoneConsent ? phone : null,
+        smsConsent ? sms : null,
+        whatsappConsent ? whatsapp : null,
+        phoneConsent,
+        smsConsent,
+        whatsappConsent,
+        body.inAppChat === true,
+      ],
     );
     await client.query(
       "insert into listing_events(listing_id,actor_id,action) values($1,$2,'submitted')",

@@ -22,6 +22,9 @@ export type PublicListing = {
   provider_id: string;
   provider_name: string;
   in_app_chat: boolean;
+  phone: string | null;
+  sms: string | null;
+  whatsapp: string | null;
 };
 
 function iso(value: unknown): string | null {
@@ -45,6 +48,9 @@ function normalizeListing(row: Record<string, unknown>): PublicListing {
     asking_price_date: dateOnly(row.asking_price_date),
     confirmed_at: iso(row.confirmed_at),
     expires_at: iso(row.expires_at),
+    phone: row.phone_consent === true ? (typeof row.phone === "string" ? row.phone : null) : null,
+    sms: row.sms_consent === true ? (typeof row.sms === "string" ? row.sms : null) : null,
+    whatsapp: row.whatsapp_consent === true ? (typeof row.whatsapp === "string" ? row.whatsapp : null) : null,
   };
 }
 
@@ -79,7 +85,8 @@ export async function searchPublicListings(filters: {
     clauses.push(`l.category = $${values.length}`);
   }
   const result = await pool.query(
-    `select l.*, w.district,w.label as ward_label,p.name as provider_name,c.in_app_chat
+    `select l.*, w.district,w.label as ward_label,p.name as provider_name,
+      c.in_app_chat,c.phone,c.sms,c.whatsapp,c.phone_consent,c.sms_consent,c.whatsapp_consent
      from listings l
      join wards w on w.id=l.ward_id
      join providers p on p.id=l.provider_id
@@ -106,7 +113,8 @@ export async function searchPublicListings(filters: {
 
 export async function getPublicListing(id: string) {
   const result = await pool.query(
-    `select l.*, w.district,w.label as ward_label,p.name as provider_name,c.in_app_chat
+    `select l.*, w.district,w.label as ward_label,p.name as provider_name,
+      c.in_app_chat,c.phone,c.sms,c.whatsapp,c.phone_consent,c.sms_consent,c.whatsapp_consent
      from listings l
      join wards w on w.id=l.ward_id
      join providers p on p.id=l.provider_id
