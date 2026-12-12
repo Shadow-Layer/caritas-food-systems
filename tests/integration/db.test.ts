@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { getPublicListing, searchPublicListings } from "../../lib/domain/listings";
 import { importWardRegister } from "../../scripts/import-wards";
+import { inspectDatabaseReadiness } from "../../lib/ops/readiness";
 
 const connectionString =
   process.env.DATABASE_URL ??
@@ -27,6 +28,16 @@ test("fresh database has the relational foundation", async () => {
     ]) {
       assert.ok(tables.includes(table), `missing table ${table}`);
     }
+  } finally {
+    await pool.end();
+  }
+});
+
+test("readiness requires all runtime schema tables", async () => {
+  const pool = new pg.Pool({ connectionString });
+  try {
+    const result = await inspectDatabaseReadiness(pool);
+    assert.deepEqual(result, { ready: true, missing: [] });
   } finally {
     await pool.end();
   }

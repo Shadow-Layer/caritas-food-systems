@@ -7,6 +7,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { validateMediaUpload } from "@/lib/policy/media";
+import { getMediaStorageDirectory } from "@/lib/media-storage";
 
 export const runtime = "nodejs";
 
@@ -53,8 +54,8 @@ export async function POST(
     : await sharp(input).rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).png({ compressionLevel: 9 }).toBuffer();
 
   const mediaId = randomUUID();
-  const storageKey = `${mediaId}.stripped`;
-  const directory = path.join(process.cwd(), "var", "media-quarantine");
+  const storageKey = `${mediaId}.${file.type === "image/png" ? "png" : "jpg"}`;
+  const directory = getMediaStorageDirectory();
   await mkdir(directory, { recursive: true, mode: 0o700 });
   await writeFile(path.join(directory, storageKey), output, { mode: 0o600 });
 

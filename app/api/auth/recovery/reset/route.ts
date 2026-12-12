@@ -8,6 +8,7 @@ export async function POST(request: Request) {
     process.env.ENABLE_SYNTHETIC_AUTH,
     process.env.DATABASE_URL,
     process.env.NEXTAUTH_URL,
+    process.env.APP_ENV,
   )) {
     return NextResponse.json({ error: "Local synthetic recovery is unavailable." }, { status: 503 });
   }

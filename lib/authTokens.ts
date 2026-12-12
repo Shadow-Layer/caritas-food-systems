@@ -17,6 +17,7 @@ export function isSyntheticAuthEnabled(
   guard: string | undefined,
   databaseUrl: string | undefined,
   authUrl?: string,
+  appEnv?: string,
 ) {
   const url =
     databaseUrl ?? "postgresql://caritas:caritas@127.0.0.1:5432/caritas";
@@ -26,9 +27,11 @@ export function isSyntheticAuthEnabled(
     const hostname = parsed.hostname === "[::1]" ? "::1" : parsed.hostname;
     const app = new URL(authUrl ?? "http://127.0.0.1:3000");
     const appHostname = app.hostname === "[::1]" ? "::1" : app.hostname;
+    const loopbackDatabase = ["127.0.0.1", "::1", "localhost"].includes(hostname);
+    const isolatedContainerDatabase = appEnv === "ci" && hostname === "db";
     return (
       parsed.protocol === "postgresql:" &&
-      ["127.0.0.1", "::1", "localhost"].includes(hostname) &&
+      (loopbackDatabase || isolatedContainerDatabase) &&
       app.protocol === "http:" &&
       ["127.0.0.1", "::1", "localhost"].includes(appHostname)
     );

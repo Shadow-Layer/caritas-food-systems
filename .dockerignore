@@ -1,0 +1,15 @@
+.git
+.github
+.next
+.next-task2
+node_modules
+test-results
+playwright-report
+coverage
+.superpowers
+.env
+.env.*
+!.env.example
+!.env.production.example
+var
+*.log

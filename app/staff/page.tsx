@@ -3,13 +3,14 @@ import { authOptions } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { redirect } from "next/navigation";
 import WorkspaceMutationForm from "@/components/workspace-mutation-form";
+import Image from "next/image";
 
 export default async function StaffPage() {
   const session = await getServerSession(authOptions);
   const role = (session?.user as { role?: string } | undefined)?.role;
   if (!session?.user) redirect("/auth/login?callbackUrl=/staff");
   if (role !== "review_moderator" && role !== "administrator") redirect("/catalogue");
-  const [listings, reports, forumPosts] = await Promise.all([
+  const [listings, reports, forumPosts, media] = await Promise.all([
     pool.query(
       `select id,title,status,category,ward_id,created_at from listings
        where status in ('SUBMITTED','PENDING_CORRECTION','PUBLISHED')
@@ -21,6 +22,15 @@ export default async function StaffPage() {
     pool.query(
       `select id,title,body,status,created_at from forum_posts
        where status in ('PUBLISHED','HIDDEN') order by created_at desc`,
+    ),
+    pool.query(
+      `select m.id,m.listing_id,m.status,m.content_type,m.size_bytes,l.title
+       from listing_media m join listings l on l.id=m.listing_id
+       where m.status='QUARANTINED' or m.id in (
+         select id from listing_media where status!='QUARANTINED'
+         order by submitted_at desc limit 100
+       )
+       order by (m.status='QUARANTINED') desc,m.submitted_at desc`,
     ),
   ]);
   return (
@@ -95,6 +105,42 @@ export default async function StaffPage() {
                 values={{ reportId: report.id, status: "CLOSED" }}
                 submitLabel="Close report"
               />
+            </article>
+          ))}
+        </div>
+      )}
+      <h2>Listing photo review</h2>
+      {media.rows.length === 0 ? <p>No listing photos have been submitted.</p> : (
+        <div className="card-grid">
+          {media.rows.map((photo) => (
+            <article className="card" key={photo.id}>
+              <p className="status">{photo.status}</p>
+              <h3>{photo.title}</h3>
+              <p>Listing ID: {photo.listing_id}</p>
+              <p>Media ID: {photo.id} · {photo.content_type} · {photo.size_bytes} bytes</p>
+              {photo.status === "QUARANTINED" && (
+                <Image
+                  src={`/api/staff/media/${encodeURIComponent(photo.id)}/preview`}
+                  alt={`Quarantined photo for ${photo.listing_id}`}
+                  width={600}
+                  height={400}
+                  unoptimized
+                />
+              )}
+              {photo.status === "QUARANTINED" && (
+                <WorkspaceMutationForm
+                  endpoint={`/api/staff/media/${encodeURIComponent(photo.id)}`}
+                  values={{ action: "approve" }}
+                  submitLabel="Approve photo"
+                />
+              )}
+              {photo.status !== "WITHDRAWN" && (
+                <WorkspaceMutationForm
+                  endpoint={`/api/staff/media/${encodeURIComponent(photo.id)}`}
+                  values={{ action: "withdraw" }}
+                  submitLabel="Withdraw photo"
+                />
+              )}
             </article>
           ))}
         </div>

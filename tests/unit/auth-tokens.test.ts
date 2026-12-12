@@ -40,4 +40,22 @@ test("synthetic authentication accepts only example.test accounts and loopback d
     ),
     false,
   );
+  assert.equal(
+    isSyntheticAuthEnabled(
+      "true",
+      "postgresql://user:pass@db:5432/caritas",
+      "http://127.0.0.1:3001",
+      "ci",
+    ),
+    true,
+  );
+  assert.equal(
+    isSyntheticAuthEnabled(
+      "true",
+      "postgresql://user:pass@db:5432/caritas",
+      "https://food.example.org",
+      "production",
+    ),
+    false,
+  );
 });

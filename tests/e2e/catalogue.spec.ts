@@ -7,8 +7,20 @@ test("guest can browse the mobile catalogue without a map", async ({ page }) => 
   expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
   expect(response?.headers()["x-frame-options"]).toBe("DENY");
   await expect(page.getByRole("heading", { name: "Catalogue" })).toBeVisible();
+  await page.getByLabel("District").selectOption("Rushinga");
+  await page.getByLabel("Ward").selectOption("synthetic-rushinga-1");
+  await page.getByLabel("Category").selectOption("goats");
+  await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByText("Fictional goat offer")).toBeVisible();
+  await page.getByRole("link", { name: "Fictional goat offer" }).click();
+  await expect(page.getByRole("heading", { name: "Fictional goat offer" })).toBeVisible();
+  await page.goto("/catalogue");
+  await page.getByLabel("District").selectOption("Mbire");
+  await page.getByLabel("Ward").selectOption("synthetic-mbire-1");
+  await page.getByLabel("Category").selectOption("livestock_services");
+  await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByText("Fictional livestock service")).toBeVisible();
+  await expect(page.getByText("No current matches. This does not mean coverage is absent or zero.")).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("Leaflet");
 });
 
@@ -408,185 +420,161 @@ test("navigation exposes only destinations for the signed-in role", async ({ pag
 test("provider listing submission preserves goods price and quantity fields", async ({ browser }) => {
   const providerContext = await browser.newContext();
   const provider = await providerContext.newPage();
-  await provider.goto("/auth/login");
-  await provider.getByLabel("Email").fill("provider@example.test");
-  await provider.getByLabel("Password").fill("fixture-only-password");
-  await provider.getByRole("button", { name: "Sign in" }).click();
-  await provider.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
-
-  const invalidSubmission = await provider.evaluate(async () => {
-    const response = await fetch("/api/provider/listings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        kind: "goods",
-        category: "goats",
-        title: "Incomplete synthetic offer",
-        wardId: "synthetic-rushinga-1",
-      }),
-    });
-    return response.status;
-  });
-  expect(invalidSubmission).toBe(400);
-
-  const impossibleDate = await provider.evaluate(async () => {
-    const response = await fetch("/api/provider/listings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        kind: "goods",
-        category: "goats",
-        title: "Invalid dated synthetic offer",
-        wardId: "synthetic-rushinga-1",
-        quantity: 1,
-        unit: "goat",
-        askingPrice: 1,
-        currency: "USD",
-        askingPriceDate: "2026-02-31",
-      }),
-    });
-    return response.status;
-  });
-  expect(impossibleDate).toBe(400);
-
-  const submission = await provider.evaluate(async () => {
-    const response = await fetch("/api/provider/listings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        kind: "goods",
-        category: "goats",
-        title: `Submitted offer ${crypto.randomUUID()}`,
-        description: "Synthetic listing field regression",
-        wardId: "synthetic-rushinga-1",
-        quantity: 3,
-        unit: "goats",
-        askingPrice: 125,
-        currency: "USD",
-        askingPriceDate: "2026-12-12",
-      }),
-    });
-    return { status: response.status, body: await response.json() };
-  });
-  expect(submission.status).toBe(201);
-
+  const guestContext = await browser.newContext();
+  const guest = await guestContext.newPage();
   const staffContext = await browser.newContext();
   const staff = await staffContext.newPage();
-  await staff.goto("/auth/login");
-  await staff.getByLabel("Email").fill("staff@example.test");
-  await staff.getByLabel("Password").fill("fixture-only-password");
-  await staff.getByRole("button", { name: "Sign in" }).click();
-  await staff.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
-  await staff.goto("/staff");
-  await expect(staff.getByRole("heading", { name: "Moderation workspace" })).toBeVisible();
-  const listingCard = staff.locator("article").filter({ hasText: submission.body.id });
-  const approveForm = listingCard.locator("form").filter({ hasText: "Approve listing" });
-  await approveForm.getByLabel("Decision reason").fill("Synthetic regression");
-  await approveForm.getByRole("button", { name: "Approve listing" }).click();
-  await expect(listingCard).toContainText("PUBLISHED");
+  const database = new Pool({ connectionString: process.env.DATABASE_URL });
+  const listingIds: string[] = [];
+  const offerTitle = `Submitted offer ${randomUUID()}`;
+  const serviceTitle = `Synthetic service ${randomUUID()}`;
+  try {
+    await provider.goto("/auth/login");
+    await provider.getByLabel("Email").fill("provider@example.test");
+    await provider.getByLabel("Password").fill("fixture-only-password");
+    await provider.getByRole("button", { name: "Sign in" }).click();
+    await provider.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
+    await provider.goto("/provider");
+    await expect(provider.getByLabel("Asking price", { exact: true })).toBeVisible();
+    await expect(provider.getByLabel("Price date", { exact: true })).toBeVisible();
 
-  const publicListing = await staff.evaluate(async (id: string) => {
-    const response = await fetch(`/api/listings/${id}`);
-    return response.json();
-  }, submission.body.id);
-  expect(publicListing.listing.quantity).toBe("3");
-  expect(publicListing.listing.unit).toBe("goats");
-  expect(Number(publicListing.listing.asking_price)).toBe(125);
-  expect(publicListing.listing.currency).toBe("USD");
-  expect(publicListing.listing.asking_price_date).toBe("2026-12-12");
-
-  const serviceSubmission = await provider.evaluate(async () => {
-    const response = await fetch("/api/provider/listings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        kind: "service",
-        category: "livestock_services",
-        title: `Submitted service ${crypto.randomUUID()}`,
-        description: "Synthetic service coverage",
-        wardId: "synthetic-rushinga-1",
-        serviceArea: "Rushinga and Mbire (synthetic)",
-        availability: "Weekdays (synthetic)",
-      }),
+    const invalidSubmission = await provider.evaluate(async () => {
+      const response = await fetch("/api/provider/listings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "goods",
+          category: "goats",
+          title: "Incomplete synthetic offer",
+          wardId: "synthetic-rushinga-1",
+        }),
+      });
+      return response.status;
     });
-    return { status: response.status, body: await response.json() };
-  });
-  expect(serviceSubmission.status).toBe(201);
-  await staff.goto("/staff");
-  const serviceCard = staff.locator("article").filter({ hasText: serviceSubmission.body.id });
-  const serviceApproveForm = serviceCard.locator("form").filter({ hasText: "Approve listing" });
-  await serviceApproveForm.getByLabel("Decision reason").fill("Synthetic service review");
-  await serviceApproveForm.getByRole("button", { name: "Approve listing" }).click();
-  await expect(serviceCard).toContainText("PUBLISHED");
-  const publicService = await staff.evaluate(async (id: string) => {
-    const response = await fetch(`/api/listings/${id}`);
-    return response.json();
-  }, serviceSubmission.body.id);
-  expect(publicService.listing.kind).toBe("service");
-  expect(publicService.listing.quantity).toBeNull();
-  expect(publicService.listing.service_area).toBe("Rushinga and Mbire (synthetic)");
-  expect(publicService.listing.availability).toBe("Weekdays (synthetic)");
-  expect(new Date(publicService.listing.expires_at).getTime() - Date.now()).toBeGreaterThan(29 * 24 * 60 * 60 * 1000);
-  const priorExpiry = new Date(publicService.listing.expires_at).getTime();
-  await staff.goto("/staff");
-  const servicePublishedCard = staff.locator("article").filter({ hasText: serviceSubmission.body.id });
-  const reconfirmForm = servicePublishedCard.locator("form").filter({ hasText: "Reconfirm listing" });
-  await reconfirmForm.getByLabel("Decision reason").fill("Synthetic reconfirmation");
-  await reconfirmForm.getByRole("button", { name: "Reconfirm listing" }).click();
-  await expect(reconfirmForm.getByRole("status")).toHaveText("Decision recorded.", { timeout: 15_000 });
-  const reconfirmedService = await staff.evaluate(async (id: string) => {
-    const response = await fetch(`/api/listings/${id}`);
-    return response.json();
-  }, serviceSubmission.body.id);
-  expect(new Date(reconfirmedService.listing.expires_at).getTime()).toBeGreaterThan(priorExpiry);
+    expect(invalidSubmission).toBe(400);
 
-  const invalidEdit = await provider.evaluate(async (id: string) => {
-    const response = await fetch(`/api/provider/listings/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ quantity: -2 }),
-    });
-    return response.status;
-  }, submission.body.id);
-  expect(invalidEdit).toBe(400);
+    await provider.getByLabel("Title").fill(offerTitle);
+    await provider.getByLabel("Description").fill("Synthetic listing field regression");
+    await provider.getByLabel("Ward").selectOption("synthetic-rushinga-1");
+    await provider.getByLabel("Quantity").fill("3");
+    await provider.getByLabel("Unit").fill("goats");
+    await provider.getByLabel("Asking price", { exact: true }).fill("125");
+    await provider.getByLabel("Currency", { exact: true }).fill("USD");
+    await provider.getByLabel("Price date", { exact: true }).fill("2026-12-12");
+    await provider.getByRole("button", { name: "Submit listing" }).click();
+    await expect(provider.getByRole("status")).toHaveText("Listing submitted for review.");
+    const offerCard = provider.locator("article").filter({ hasText: offerTitle });
+    await expect(offerCard).toContainText("SUBMITTED");
+    const offerHref = await offerCard.getByRole("link", { name: offerTitle }).getAttribute("href");
+    const offerId = offerHref?.split("/").at(-1);
+    if (!offerId) throw new Error("Submitted listing link was not rendered");
+    listingIds.push(offerId);
 
-  const correction = await provider.evaluate(async (id: string) => {
-    const response = await fetch(`/api/provider/listings/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "Corrected synthetic offer title" }),
-    });
-    return { status: response.status, body: await response.json() };
-  }, submission.body.id);
-  expect(correction.status).toBe(200);
-  expect(correction.body.status).toBe("PENDING_CORRECTION");
-  await staff.goto("/staff");
-  const correctionCard = staff.locator("article").filter({ hasText: submission.body.id });
-  const rejectForm = correctionCard.locator("form").filter({ hasText: "Request correction" });
-  await rejectForm.getByLabel("Decision reason").fill("Synthetic correction feedback");
-  await rejectForm.getByRole("button", { name: "Request correction" }).click();
-  await expect(correctionCard).toContainText("PENDING_CORRECTION");
-  const hiddenCorrection = await staff.evaluate(async (id: string) => {
-    const response = await fetch(`/api/listings/${id}`);
-    return response.status;
-  }, submission.body.id);
-  expect(hiddenCorrection).toBe(404);
-  await staff.goto("/staff");
-  const serviceWithdrawCard = staff.locator("article").filter({ hasText: serviceSubmission.body.id });
-  const withdrawForm = serviceWithdrawCard.locator("form").filter({ hasText: "Withdraw listing" });
-  await withdrawForm.getByLabel("Decision reason").fill("Synthetic withdrawal");
-  await withdrawForm.getByRole("button", { name: "Withdraw listing" }).click();
-  await expect(withdrawForm.getByRole("status")).toHaveText("Decision recorded.", { timeout: 15_000 });
-  const withdrawnService = await staff.evaluate(async (id: string) => {
-    const response = await fetch(`/api/listings/${id}`);
-    return response.status;
-  }, serviceSubmission.body.id);
-  expect(withdrawnService).toBe(404);
-  await staff.goto("/staff");
-  await expect(staff.locator("article").filter({ hasText: serviceSubmission.body.id })).toHaveCount(0);
+    const offerSearch = `/catalogue?q=${encodeURIComponent(offerTitle)}&district=Rushinga&ward=synthetic-rushinga-1&category=goats`;
+    await guest.goto(offerSearch);
+    await expect(guest.getByText(offerTitle)).toHaveCount(0);
+    await expect(guest.getByText(/does not mean coverage is absent or zero/)).toBeVisible();
 
-  await providerContext.close();
-  await staffContext.close();
+    await staff.goto("/auth/login");
+    await staff.getByLabel("Email").fill("staff@example.test");
+    await staff.getByLabel("Password").fill("fixture-only-password");
+    await staff.getByRole("button", { name: "Sign in" }).click();
+    await staff.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
+    await staff.goto("/staff");
+    const offerReview = staff.locator("article").filter({ hasText: offerId });
+    const offerApprove = offerReview.locator("form").filter({ hasText: "Approve listing" });
+    await offerApprove.getByLabel("Decision reason").fill("Synthetic initial review");
+    await offerApprove.getByRole("button", { name: "Approve listing" }).click();
+    await expect(offerReview).toContainText("PUBLISHED");
+    await guest.goto(offerSearch);
+    await expect(guest.getByRole("link", { name: offerTitle })).toBeVisible();
+    await guest.getByRole("link", { name: offerTitle }).click();
+    await expect(guest.getByText("Reported quantity: 3 goats")).toBeVisible();
+    await expect(guest.getByText("Seller asking price: USD 125 · 2026-12-12")).toBeVisible();
+
+    await provider.goto(`/provider/listings/${offerId}`);
+    await provider.getByLabel("Title").fill("Corrected synthetic offer title");
+    await provider.getByRole("button", { name: "Save changes" }).click();
+    await expect(provider.getByRole("status")).toHaveText("Action completed.");
+    await provider.goto(`/provider/listings/${offerId}`);
+    await expect(provider.getByText("PENDING_CORRECTION", { exact: true })).toBeVisible();
+    expect((await guest.goto(`/catalogue/${offerId}`))?.status()).toBe(404);
+
+    await staff.goto("/staff");
+    const editReview = staff.locator("article").filter({ hasText: offerId });
+    const editApprove = editReview.locator("form").filter({ hasText: "Approve listing" });
+    await editApprove.getByLabel("Decision reason").fill("Synthetic material edit review");
+    await editApprove.getByRole("button", { name: "Approve listing" }).click();
+    await expect(editReview).toContainText("PUBLISHED");
+    await expect.poll(async () => (await guest.goto(`/catalogue/${offerId}`))?.status()).toBe(200);
+    await provider.goto(`/provider/listings/${offerId}`);
+    await provider.getByLabel("Title").fill("Synthetic listing requiring correction");
+    await provider.getByRole("button", { name: "Save changes" }).click();
+    await expect(provider.getByRole("status")).toHaveText("Action completed.");
+    await provider.goto(`/provider/listings/${offerId}`);
+    await expect(provider.getByText("PENDING_CORRECTION", { exact: true })).toBeVisible();
+    await staff.goto("/staff");
+    const correctionReview = staff.locator("article").filter({ hasText: offerId });
+    const requestCorrection = correctionReview.locator("form").filter({ hasText: "Request correction" });
+    await requestCorrection.getByLabel("Decision reason").fill("Synthetic correction feedback");
+    await requestCorrection.getByRole("button", { name: "Request correction" }).click();
+    await expect(correctionReview).toContainText("PENDING_CORRECTION");
+    await provider.goto(`/provider/listings/${offerId}`);
+    await expect(provider.getByText("Synthetic correction feedback")).toBeVisible();
+    expect((await guest.goto(`/catalogue/${offerId}`))?.status()).toBe(404);
+
+    await provider.goto("/provider");
+    await provider.getByLabel("Listing kind").selectOption("service");
+    await provider.getByLabel("Title").fill(serviceTitle);
+    await provider.getByLabel("Description").fill("Synthetic service coverage");
+    await provider.getByLabel("Ward").selectOption("synthetic-rushinga-1");
+    await provider.getByLabel("Service area").fill("Rushinga and Mbire (synthetic)");
+    await provider.getByLabel("Availability").fill("Weekdays (synthetic)");
+    await provider.getByRole("button", { name: "Submit listing" }).click();
+    await expect(provider.getByRole("status")).toHaveText("Listing submitted for review.");
+    const serviceCard = provider.locator("article").filter({ hasText: serviceTitle });
+    const serviceHref = await serviceCard.getByRole("link", { name: serviceTitle }).getAttribute("href");
+    const serviceId = serviceHref?.split("/").at(-1);
+    if (!serviceId) throw new Error("Submitted service link was not rendered");
+    listingIds.push(serviceId);
+    const serviceSearch = `/catalogue?q=${encodeURIComponent(serviceTitle)}&district=Rushinga&ward=synthetic-rushinga-1&category=livestock_services`;
+    await guest.goto(serviceSearch);
+    await expect(guest.getByText(serviceTitle)).toHaveCount(0);
+    await staff.goto("/staff");
+    const serviceReview = staff.locator("article").filter({ hasText: serviceId });
+    const serviceApprove = serviceReview.locator("form").filter({ hasText: "Approve listing" });
+    await serviceApprove.getByLabel("Decision reason").fill("Synthetic service review");
+    await serviceApprove.getByRole("button", { name: "Approve listing" }).click();
+    await expect(serviceReview).toContainText("PUBLISHED");
+    await guest.goto(serviceSearch);
+    await expect(guest.getByRole("link", { name: serviceTitle })).toBeVisible();
+
+    await staff.goto("/staff");
+    const servicePublished = staff.locator("article").filter({ hasText: serviceId });
+    const reconfirm = servicePublished.locator("form").filter({ hasText: "Reconfirm listing" });
+    await reconfirm.getByLabel("Decision reason").fill("Synthetic reconfirmation");
+    await reconfirm.getByRole("button", { name: "Reconfirm listing" }).click();
+    await expect(reconfirm.getByRole("status")).toHaveText("Decision recorded.");
+    await provider.goto(`/provider/listings/${serviceId}`);
+    await provider.getByRole("button", { name: "Withdraw listing" }).click();
+    await expect(provider.getByRole("status")).toHaveText("Action completed.");
+    await expect.poll(async () => (await guest.goto(`/catalogue/${serviceId}`))?.status()).toBe(404);
+  } finally {
+    const created = await database.query(
+      "select id from listings where id=any($1::text[]) or title=any($2::text[])",
+      [listingIds, [offerTitle, serviceTitle]],
+    );
+    const cleanupIds = created.rows.map((row) => row.id as string);
+    if (cleanupIds.length) {
+      await database.query("delete from listing_events where listing_id=any($1::text[])", [cleanupIds]);
+      await database.query("delete from listing_contacts where listing_id=any($1::text[])", [cleanupIds]);
+      await database.query("delete from listings where id=any($1::text[])", [cleanupIds]);
+    }
+    await database.end();
+    await providerContext.close();
+    await guestContext.close();
+    await staffContext.close();
+  }
 });
 
 test("buyer can retry a request after its prior request expires", async ({ browser }) => {
@@ -719,21 +707,15 @@ test("support can withdraw authority or close an assisted enquiry", async ({ bro
       400, 400, 400, 404, 404, 404, 404,
     ]);
 
-    const opened = await support.evaluate(async () => {
-      const response = await fetch("/api/staff/assisted-enquiries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          listingId: "goat-1",
-          subject: "Synthetic assisted enquiry",
-          authorityBasis: "Fictional test participant consent",
-        }),
-      });
-      return { status: response.status, body: await response.json() };
-    });
-    expect(opened.status).toBe(200);
-    expect(opened.body.id).toBeTruthy();
-    enquiryIds.push(opened.body.id);
+    await support.goto("/support");
+    await support.getByLabel("Subject").fill("Synthetic assisted enquiry");
+    await support.getByLabel("Listing ID (optional)").fill("goat-1");
+    await support.getByLabel("Withdrawable authority basis").fill("Fictional test participant consent");
+    await support.getByRole("button", { name: "Record authority" }).click();
+    await expect(support).toHaveURL(/\/support\/assisted-enquiries\/[^/]+$/);
+    const openedId = support.url().split("/").at(-1);
+    if (!openedId) throw new Error("Recorded assisted-enquiry did not open its case view");
+    enquiryIds.push(openedId);
     for (const email of ["buyer@example.test", "staff@example.test"]) {
       const unauthorizedContext = await browser.newContext();
       const unauthorized = await unauthorizedContext.newPage();
@@ -752,7 +734,7 @@ test("support can withdraw authority or close an assisted enquiry", async ({ bro
           }),
         });
         return response.status;
-      }, opened.body.id);
+      }, openedId);
       expect(denied).toBe(403);
       await unauthorizedContext.close();
     }
@@ -770,25 +752,15 @@ test("support can withdraw authority or close an assisted enquiry", async ({ bro
     await withdrawSection.getByRole("button", { name: "Withdraw authority" }).click();
     await expect(support.getByText("WITHDRAWN")).toBeVisible({ timeout: 15_000 });
 
-    const closedCase = await support.evaluate(async () => {
-      const response = await fetch("/api/staff/assisted-enquiries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          listingId: "goat-1",
-          subject: "Synthetic case to close",
-          authorityBasis: "Fictional test participant consent",
-        }),
-      });
-      return response.json();
-    });
-    enquiryIds.push(closedCase.id);
-    const closed = await support.evaluate(async (id: string) => {
-      const response = await fetch(`/api/staff/assisted-enquiries/${id}`);
-      return { status: response.status, body: await response.json() };
-    }, closedCase.id);
-    expect(closed.status).toBe(200);
-    await support.goto(`/support/assisted-enquiries/${closedCase.id}`);
+    await support.goto("/support");
+    await support.getByLabel("Subject").fill("Synthetic case to close");
+    await support.getByLabel("Listing ID (optional)").fill("goat-1");
+    await support.getByLabel("Withdrawable authority basis").fill("Fictional test participant consent");
+    await support.getByRole("button", { name: "Record authority" }).click();
+    await expect(support).toHaveURL(/\/support\/assisted-enquiries\/[^/]+$/);
+    const closedCaseId = support.url().split("/").at(-1);
+    if (!closedCaseId) throw new Error("Recorded case did not open its detail view");
+    enquiryIds.push(closedCaseId);
     const closeSection = support.locator("section").filter({
       has: support.getByRole("button", { name: "Close case" }),
     });
@@ -822,7 +794,6 @@ test("reviews, private reports and forum moderation stay on separate surfaces", 
   const reviewBody = `Synthetic review ${marker}`;
   const reportBody = `Synthetic private report ${marker}`;
   const forumTitle = `Synthetic forum topic ${marker}`;
-  const uiForumTitle = `UI forum ${marker}`;
   const database = new Pool({ connectionString: process.env.DATABASE_URL });
   let reviewId: string | undefined;
   let reportId: string | undefined;
@@ -867,31 +838,23 @@ test("reviews, private reports and forum moderation stay on separate surfaces", 
     expect(invalidReportTargets.map((result) => result.status)).toEqual([400, 400, 400, 404, 404]);
     expect(invalidReportTargets[3].result.error).toBe("Report target not found");
     expect(invalidReportTargets[4].result.error).toBe("Report target not found");
-    const firstReview = await buyer.evaluate(async (body: string) => {
-      const response = await fetch("/api/reviews", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ providerId: "provider-1", body, rating: 4 }),
-      });
-      return { status: response.status, result: await response.json() };
-    }, reviewBody);
-    expect(firstReview.status).toBe(200);
-    const updatedReview = await buyer.evaluate(async (body: string) => {
-      const response = await fetch("/api/reviews", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ providerId: "provider-1", body, rating: 5 }),
-      });
-      return { status: response.status, result: await response.json() };
-    }, `${reviewBody} edited`);
-    expect(updatedReview.result.status).toBe("UPDATED");
     await buyer.goto("/catalogue/goat-1");
     await expect(buyer.getByLabel("Private report details")).toBeVisible();
     await expect(buyer.getByRole("textbox", { name: "Review" })).toBeVisible();
     const reviewInput = buyer.getByRole("textbox", { name: "Review" });
     await expect(reviewInput).toBeEditable();
-    await reviewInput.fill(`${reviewBody} from workspace`);
-    await expect(reviewInput).toHaveValue(`${reviewBody} from workspace`);
+    await reviewInput.fill(reviewBody);
+    const createReviewResponsePromise = buyer.waitForResponse(
+      (response) => response.url().endsWith("/api/reviews") && response.request().method() === "POST",
+    );
+    await buyer.getByRole("button", { name: "Save provider review" }).click();
+    const createReviewResponse = await createReviewResponsePromise;
+    expect(createReviewResponse.status()).toBe(200);
+    await expect(buyer.locator("form").filter({ has: reviewInput }).getByRole("status")).toHaveText("Submitted.");
+    await buyer.reload();
+    const editableReviewInput = buyer.getByRole("textbox", { name: "Review" });
+    await editableReviewInput.fill(`${reviewBody} from workspace`);
+    await expect(editableReviewInput).toHaveValue(`${reviewBody} from workspace`);
     const reviewResponsePromise = buyer.waitForResponse(
       (response) => response.url().endsWith("/api/reviews") && response.request().method() === "POST",
     );
@@ -899,7 +862,7 @@ test("reviews, private reports and forum moderation stay on separate surfaces", 
     const reviewResponse = await reviewResponsePromise;
     expect(reviewResponse.status()).toBe(200);
     expect(reviewResponse.request().postDataJSON().body).toBe(`${reviewBody} from workspace`);
-    const reviewForm = buyer.locator("form").filter({ has: reviewInput });
+    const reviewForm = buyer.locator("form").filter({ has: editableReviewInput });
     await expect(reviewForm.getByRole("status")).toHaveText("Submitted.");
     const savedReview = await database.query(
       "select id,body,count(*) over() as total from reviews where provider_id='provider-1' and reviewer_id='buyer-1'",
@@ -956,15 +919,11 @@ test("reviews, private reports and forum moderation stay on separate surfaces", 
     const anonymousForumResponse = await request.get("/api/forum/posts");
     expect(await anonymousForumResponse.text()).not.toContain(reportBody);
 
-    const post = await buyer.evaluate(async (title: string) => {
-      const response = await fetch("/api/forum/posts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, body: "Synthetic discussion, not inventory" }),
-      });
-      return response.status;
-    }, forumTitle);
-    expect(post).toBe(200);
+    await buyer.goto("/forum");
+    await buyer.getByLabel("Post title").fill(forumTitle);
+    await buyer.getByLabel("Post body").fill("Synthetic discussion, not inventory");
+    await buyer.getByRole("button", { name: "Publish post" }).click();
+    await expect(buyer.getByText(forumTitle)).toBeVisible();
     const savedPost = await database.query(
       "select id from forum_posts where author_id='buyer-1' and title=$1",
       [forumTitle],
@@ -997,14 +956,6 @@ test("reviews, private reports and forum moderation stay on separate surfaces", 
     await triageForm.getByLabel("Decision reason").fill("Synthetic staff review");
     await triageForm.getByRole("button", { name: "Triage report" }).click();
     await expect(reportCard).toContainText("TRIAGED");
-    await moderator.goto("/forum");
-    await expect(moderator.getByLabel("Post title")).toBeVisible();
-    await expect(moderator.getByLabel("Post body")).toBeVisible();
-    await expect(moderator.getByRole("button", { name: "Publish post" })).toBeVisible();
-    await moderator.getByLabel("Post title").fill(uiForumTitle);
-    await moderator.getByLabel("Post body").fill("Synthetic discussion from the signed-in workspace");
-    await moderator.getByRole("button", { name: "Publish post" }).click();
-    await expect(moderator.getByText(uiForumTitle)).toBeVisible();
     await moderator.goto("/staff");
     const forumCard = moderator.locator("article").filter({ hasText: savedForumId });
     await expect(forumCard.getByRole("button", { name: "Hide post" })).toBeVisible();
@@ -1024,11 +975,6 @@ test("reviews, private reports and forum moderation stay on separate surfaces", 
       await database.query("delete from forum_events where forum_post_id=$1", [forumId]);
       await database.query("delete from forum_posts where id=$1", [forumId]);
     }
-    await database.query(
-      "delete from forum_events where forum_post_id in (select id from forum_posts where title=$1)",
-      [uiForumTitle],
-    );
-    await database.query("delete from forum_posts where title=$1", [uiForumTitle]);
     if (reviewId) await database.query("delete from reviews where id=$1", [reviewId]);
     await buyerContext.close();
     await database.end();

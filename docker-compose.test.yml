@@ -1,0 +1,73 @@
+services:
+  db:
+    image: postgres:16.11-alpine
+    environment:
+      POSTGRES_DB: caritas
+      POSTGRES_USER: caritas
+      POSTGRES_PASSWORD: caritas-test-only
+    ports:
+      - "127.0.0.1:${TEST_DB_PORT:-55436}:5432"
+    volumes:
+      - caritas_test_db:/var/lib/postgresql/data
+    networks: [test]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U caritas -d caritas"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.migrations
+    environment:
+      DATABASE_URL: postgresql://caritas:caritas-test-only@db:5432/caritas
+    networks: [test]
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - sh
+      - -ec
+      - 'for file in /migrations/*.sql; do psql "$${DATABASE_URL}" -v ON_ERROR_STOP=1 -f "$${file}"; done'
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: ci
+      DATABASE_URL: postgresql://caritas:caritas-test-only@db:5432/caritas
+      NEXTAUTH_URL: http://127.0.0.1:${TEST_APP_PORT:-3001}
+      NEXTAUTH_SECRET: local-container-test-secret-not-for-production-123456789
+      ENABLE_SYNTHETIC_AUTH: "true"
+      ALLOW_SYNTHETIC_SEED: "false"
+      MAIL_ADAPTER: local
+      MEDIA_STORAGE_DIR: /var/lib/caritas/media
+      HOSTNAME: 0.0.0.0
+      PORT: 3000
+    ports:
+      - "127.0.0.1:${TEST_APP_PORT:-3001}:3000"
+    volumes:
+      - caritas_test_media:/var/lib/caritas/media
+    networks: [test]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+
+networks:
+  test:
+    driver: bridge
+
+volumes:
+  caritas_test_db:
+  caritas_test_media:

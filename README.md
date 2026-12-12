@@ -2,8 +2,8 @@
 
 An independently developed website for potential Caritas acquisition or handover, for Rushinga and Mbire districts, Zimbabwe, where people can discover agricultural goods and services, find providers by ward, and take part in moderated reviews and community discussions. One website, one catalogue, one account system, one moderation workspace.
 
-> **Status: local release candidate for synthetic testing — not an institutional or public launch.**
-> The application and vertical UI journeys are implemented for disposable local data. No institutional approval, procurement, verified Rushinga/Mbire ward register, public pilot authority or production hosting is established. Real or public data must not be loaded.
+> **Status: incomplete local release candidate for synthetic testing — not production-ready or approved for public launch.**
+> Local Compose packaging and 18 browser journeys pass against fictional data. Production email delivery, staff MFA/provisioning and rate limits, and the requested application map are not implemented. No institutional approval, procurement, verified Rushinga/Mbire ward register, public pilot authority or production hosting is established. Real or public data must not be loaded.
 
 | | |
 |---|---|
@@ -41,8 +41,8 @@ The two districts’ agricultural information is fragmented: buyers cannot tell 
 │   ├── adr/                      # architecture decision records (0001 stack, 0002 SHA reuse)
 │   ├── data/                     # taxonomy, public-field rules, source & permissions register
 │   └── operations/               # moderation, expiry, consent withdrawal, incidents, restore
-├── app/                          # future routes: public catalogue, accounts, staff workspace
-├── components/                   # shared interface components
+├── app/                          # catalogue, account, provider, staff and support UI/API
+├── components/                   # shared accessible interface components
 ├── lib/
 │   ├── domain/                   # providers, catalogue, geography, prices, community
 │   ├── policy/                   # publication, expiry, consent and permission rules
@@ -51,40 +51,48 @@ The two districts’ agricultural information is fragmented: buyers cannot tell 
 ├── db/{migrations,seeds}/        # versioned schema changes; synthetic fixtures only
 ├── tests/{unit,integration,e2e}/
 ├── scripts/                      # developer and maintenance tooling
-└── infra/                        # deployment configuration and environment notes
+├── Dockerfile                    # standalone non-root application image
+├── docker-compose.production.yml # single-server production stack
+├── docker-compose.test.yml       # isolated synthetic local test stack
+└── docs/operations/              # moderation, consent, incidents and restore
 ```
 
 ## Getting started
 
-See `docs/LOCAL-RUNBOOK.md` for clean setup, synthetic accounts, migrations,
-browser tests, production-mode start and teardown.
+See [`docs/LOCAL-RUNBOOK.md`](docs/LOCAL-RUNBOOK.md) for clean synthetic setup,
+browser journeys, container operation and teardown. The owner-facing topology,
+HTTPS boundary and backup/restore procedure are in
+[`docs/DEPLOYMENT-HANDOFF.md`](docs/DEPLOYMENT-HANDOFF.md).
 
 ```bash
-podman run -d --name caritas-postgres \
-  -e POSTGRES_DB=caritas -e POSTGRES_USER=caritas -e POSTGRES_PASSWORD=caritas \
-  -p 127.0.0.1:5432:5432 docker.io/library/postgres:16-alpine
 npm ci
-npm run db:migrate
-DATABASE_URL=postgresql://caritas:caritas@127.0.0.1:5432/caritas \
+podman compose -f docker-compose.test.yml up -d db
+DATABASE_URL=postgresql://caritas:caritas-test-only@127.0.0.1:55436/caritas npm run db:migrate
+DATABASE_URL=postgresql://caritas:caritas-test-only@127.0.0.1:55436/caritas \
   ALLOW_SYNTHETIC_SEED=true npm run db:seed
-ENABLE_SYNTHETIC_AUTH=true \
-NEXTAUTH_URL=http://127.0.0.1:3000 \
-NEXTAUTH_SECRET=local-development-only-secret-change-me \
-DATABASE_URL=postgresql://caritas:caritas@127.0.0.1:5432/caritas \
-  npm run dev
+podman compose -f docker-compose.test.yml up -d --build app
 ```
 
-Health is available at `/api/health`; database readiness is `/api/ready`.
+Health is available at `/api/health`; schema-aware database readiness is
+`/api/ready`. The test stack is synthetic-only; production Compose requires operator
+configuration for HTTPS and SMTP and forcibly disables synthetic auth/seeds.
+The production SMTP adapter is not implemented, so account registration and
+recovery are not ready for live users.
 
-## Definition of done for the first build milestone
+## Local release-candidate scope
 
-With synthetic records only, a staged demonstration must show:
+With synthetic records only, the verified local browser suite currently covers:
 
 1. A provider submits a goat offer; it stays **private** until staff review and approve it.
 2. A buyer finds the approved offer by ward in the **list** (map optional), sees reported quantity, an optional dated asking price and the last-confirmed date.
 3. The buyer finds a nearby livestock **service** in the same catalogue and reaches the provider through a consented contact route or assisted enquiry.
 4. **Expiry and withdrawal** remove the offer from search, detail, map and every count.
 5. Reviews, private reports and forum threads work with correct permissions and never leak private data or create inventory.
+
+The local candidate does not include an interactive GIS map, production mail
+delivery, staff MFA/provisioning or production rate limits. The container
+package and local test results do not establish production readiness, ward
+coverage, privacy authority or permission to launch.
 
 ## Publishing to GitHub
 

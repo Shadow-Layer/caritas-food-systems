@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { pool } from "@/lib/db";
+import ProviderPhotoForm from "@/components/provider-photo-form";
 import ProviderListingControls from "./provider-listing-controls";
 
 export default async function ProviderListingPage({
@@ -30,6 +31,10 @@ export default async function ProviderListingPage({
   );
   const listing = result.rows[0];
   if (!listing) notFound();
+  const photos = await pool.query(
+    "select id,status from listing_media where listing_id=$1 order by submitted_at",
+    [listing.id],
+  );
   return (
     <article className="card">
       <h1>{listing.title}</h1>
@@ -57,6 +62,7 @@ export default async function ProviderListingPage({
         whatsapp={listing.whatsapp}
         whatsappConsent={listing.whatsapp_consent}
       />
+      <ProviderPhotoForm listingId={listing.id} photos={photos.rows} />
     </article>
   );
 }

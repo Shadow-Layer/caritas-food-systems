@@ -1,5 +1,10 @@
 # Local Candidate Verification Evidence — 12 December 2026
 
+> **Historical snapshot.** Its test totals, commit identity and readiness
+> statements describe an earlier worktree and are superseded by
+> [`2026-12-12-compose-followup.md`](2026-12-12-compose-followup.md). Do not
+> cite this file as the latest verification.
+
 ## Test identity
 
 - Repository: `Shadow-Layer/caritas-food-systems`

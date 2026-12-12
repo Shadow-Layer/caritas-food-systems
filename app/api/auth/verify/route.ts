@@ -7,6 +7,7 @@ export async function GET(request: Request) {
     process.env.ENABLE_SYNTHETIC_AUTH,
     process.env.DATABASE_URL,
     process.env.NEXTAUTH_URL,
+    process.env.APP_ENV,
   )) {
     return new Response("Local synthetic verification is unavailable.", { status: 503 });
   }

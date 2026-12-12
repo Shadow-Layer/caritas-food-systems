@@ -3,6 +3,7 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { canDeliverMedia } from "@/lib/policy/media";
+import { getMediaStorageDirectory } from "@/lib/media-storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export async function GET(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   try {
-    const file = await readFile(path.join(process.cwd(), "var", "media-quarantine", row.storage_key));
+    const file = await readFile(path.join(getMediaStorageDirectory(), row.storage_key));
     const contentType = row.content_type === "image/png" ? "image/png" : "image/jpeg";
     return new NextResponse(file, {
       headers: {

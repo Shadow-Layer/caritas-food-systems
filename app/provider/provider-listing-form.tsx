@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 type Ward = { id: string; district: string; label: string };
 
 export default function ProviderListingForm({ wards }: { wards: Ward[] }) {
+  const router = useRouter();
   const [kind, setKind] = useState("goods");
   const [feedback, setFeedback] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -32,6 +34,18 @@ export default function ProviderListingForm({ wards }: { wards: Ward[] }) {
     if (kind === "goods") {
       body.quantity = Number(form.get("quantity"));
       body.unit = form.get("unit");
+      const askingPrice = form.get("askingPrice");
+      const currency = form.get("currency");
+      const askingPriceDate = form.get("askingPriceDate");
+      body.askingPrice = typeof askingPrice === "string" && askingPrice.trim()
+        ? Number(askingPrice)
+        : null;
+      body.currency = typeof currency === "string" && currency.trim()
+        ? currency.trim().toUpperCase()
+        : null;
+      body.askingPriceDate = typeof askingPriceDate === "string" && askingPriceDate.trim()
+        ? askingPriceDate
+        : null;
     } else {
       body.serviceArea = form.get("serviceArea");
       body.availability = form.get("availability");
@@ -48,6 +62,7 @@ export default function ProviderListingForm({ wards }: { wards: Ward[] }) {
       return;
     }
     setFeedback("Listing submitted for review.");
+    router.refresh();
   }
 
   return (
@@ -85,6 +100,10 @@ export default function ProviderListingForm({ wards }: { wards: Ward[] }) {
         <>
           <label>Quantity<input name="quantity" type="number" min="1" step="1" required /></label>
           <label>Unit<input name="unit" required placeholder="goats, bags, crates" /></label>
+          <label>Asking price<input name="askingPrice" type="number" min="0" step="0.01" /></label>
+          <label>Currency<input name="currency" maxLength={3} /></label>
+          <label>Price date<input name="askingPriceDate" type="date" /></label>
+          <p>Asking price is optional; if supplied, complete all three price fields.</p>
         </>
       ) : (
         <>
