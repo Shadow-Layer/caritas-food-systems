@@ -16,7 +16,15 @@ test("fresh database has the relational foundation", async () => {
       "select table_name from information_schema.tables where table_schema = 'public'",
     );
     const tables = result.rows.map((row) => row.table_name);
-    for (const table of ["wards", "ward_register_imports", "users", "providers", "listings"]) {
+    for (const table of [
+      "wards",
+      "ward_register_imports",
+      "users",
+      "providers",
+      "listings",
+      "auth_tokens",
+      "local_mail",
+    ]) {
       assert.ok(tables.includes(table), `missing table ${table}`);
     }
   } finally {

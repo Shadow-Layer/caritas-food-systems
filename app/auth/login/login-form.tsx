@@ -1,12 +1,15 @@
 "use client";
 
 import { signIn } from "next-auth/react";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 
 export default function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   return (
     <section className="card">
       <h1>Sign in</h1>
@@ -28,8 +31,10 @@ export default function LoginForm({ callbackUrl }: { callbackUrl: string }) {
         <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
         {error && <p className="error">{error}</p>}
-        <button type="submit">Sign in</button>
+        <button type="submit" disabled={!ready}>Sign in</button>
       </form>
+      <p><Link href="/auth/recovery">Forgot your password?</Link></p>
+      <p><Link href="/auth/register">Create a synthetic account</Link></p>
     </section>
   );
 }

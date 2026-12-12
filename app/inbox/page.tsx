@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 export default async function InboxPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/auth/login?callbackUrl=/inbox");
-  const userId = (session.user as { id: string }).id;
+  const { id: userId, role } = session.user as { id: string; role?: string };
+  if (role !== "buyer" && role !== "provider") redirect("/catalogue");
   const requests = await pool.query(
     "select cr.id,cr.status,cr.listing_id,l.title from chat_requests cr join listings l on l.id=cr.listing_id where cr.buyer_id=$1 or cr.provider_id=(select id from providers where user_id=$1) order by cr.created_at desc",
     [userId],

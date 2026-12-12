@@ -17,6 +17,8 @@ npm run db:migrate
 DATABASE_URL=postgresql://caritas:caritas@127.0.0.1:5432/caritas \
   ALLOW_SYNTHETIC_SEED=true npm run db:seed
 cp .env.example .env
+# Enable local-only synthetic account registration and mail capture for UI testing.
+sed -i 's/^ENABLE_SYNTHETIC_AUTH=false$/ENABLE_SYNTHETIC_AUTH=true/' .env
 npm run dev
 ```
 
@@ -41,6 +43,20 @@ npm run dev
 | Assisted support | `support@example.test` | `fixture-only-password` |
 
 These accounts exist only in the synthetic local seed. Do not use them in a public deployment.
+
+## Local account lifecycle
+
+Set `ENABLE_SYNTHETIC_AUTH=true` only in a local development environment to enable
+registration, verification and password recovery for `@example.test` accounts.
+Verification and recovery links are recorded in PostgreSQL's `local_mail` table;
+there is no outbound mail delivery. Tokens expire and can be consumed only once.
+Provider registration is limited to wards marked synthetic by the imported fixture.
+
+Production MFA and production mail delivery remain blocked pending security,
+privacy, delivery-provider, retention and operational decisions. Do not enable
+synthetic account registration or use this local mail capture for real accounts.
+Account deactivation invalidates the application session, deactivates the provider
+profile and removes its listings from public view in one database transaction.
 
 ## Verification
 

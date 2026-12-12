@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 
 test("guest can browse the mobile catalogue without a map", async ({ page }) => {
@@ -19,6 +19,242 @@ test("public API does not expose private contact values", async ({ request }) =>
   expect(body).not.toContain("phone");
   expect(body).not.toContain("whatsapp");
   expect(body).not.toContain("sms");
+});
+
+test("synthetic provider can register, verify locally, recover access and sign in", async ({ page }) => {
+  const email = `provider-${randomUUID()}@example.test`;
+  const database = new Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    await page.goto("/auth/register");
+    const realDomainRegistration = await page.request.post("/api/auth/register", {
+      data: {
+        name: "Non-synthetic",
+        email: `user-${randomUUID()}@example.com`,
+        password: "synthetic-provider-password",
+        role: "buyer",
+      },
+    });
+    expect(realDomainRegistration.status()).toBe(400);
+    await page.getByLabel("Name", { exact: true }).fill("Fictional provider");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill("synthetic-provider-password");
+    await page.getByLabel("Account type").selectOption("provider");
+    await page.getByLabel("Provider name").fill("Fictional local provider");
+    await page.getByLabel("Ward").selectOption("synthetic-rushinga-1");
+    await page.getByLabel("Provider type").selectOption("goods");
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page.getByRole("heading", { name: "Check your local mail" })).toBeVisible();
+
+    const verificationMail = await database.query(
+      "select body from local_mail where recipient=$1 and kind='verification' order by created_at desc limit 1",
+      [email],
+    );
+    expect(verificationMail.rows).toHaveLength(1);
+    const verificationUrl = verificationMail.rows[0].body.match(/http\S+/)?.[0];
+    expect(verificationUrl).toContain("/api/auth/verify?token=");
+    await page.goto("/auth/login");
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled({ timeout: 20_000 });
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill("synthetic-provider-password");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByText("Sign-in failed.")).toBeVisible();
+    await page.goto(verificationUrl);
+    await expect(page).toHaveURL(/\/auth\/login\?verified=1/);
+    expect((await page.request.get(verificationUrl, { maxRedirects: 0 })).status()).toBe(410);
+
+    await page.goto("/auth/login");
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled({ timeout: 20_000 });
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill("synthetic-provider-password");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL(/\/$/);
+
+    await page.goto("/auth/recovery");
+    await page.getByLabel("Email").fill(email);
+    await page.getByRole("button", { name: "Send recovery link" }).click();
+    await expect(page.getByText(/If the account exists/)).toBeVisible();
+    const recoveryMail = await database.query(
+      "select body from local_mail where recipient=$1 and kind='recovery' order by created_at desc limit 1",
+      [email],
+    );
+    expect(recoveryMail.rows).toHaveLength(1);
+    const recoveryUrl = recoveryMail.rows[0].body.match(/http\S+/)?.[0];
+    expect(recoveryUrl).toContain("/auth/recovery?token=");
+    const recoveryToken = new URL(recoveryUrl).searchParams.get("token");
+    const tokenRow = await database.query(
+      `select t.id from auth_tokens t join users u on u.id=t.user_id
+       where u.email=$1 and t.purpose='recovery'`,
+      [email],
+    );
+    await database.query(
+      "update auth_tokens set created_at=now()-interval '2 seconds',expires_at=now()-interval '1 second' where id=$1",
+      [tokenRow.rows[0].id],
+    );
+    expect((await page.request.post("/api/auth/recovery/reset", {
+      data: { token: recoveryToken, password: "recovered-provider-password" },
+    })).status()).toBe(410);
+
+    await page.goto("/auth/recovery");
+    await page.getByLabel("Email").fill(email);
+    await page.getByRole("button", { name: "Send recovery link" }).click();
+    await expect(page.getByText(/If the account exists/)).toBeVisible();
+    const freshMail = await database.query(
+      "select body from local_mail where recipient=$1 and kind='recovery' order by created_at desc limit 1",
+      [email],
+    );
+    const freshRecoveryUrl = freshMail.rows[0].body.match(/http\S+/)?.[0];
+    const freshRecoveryToken = new URL(freshRecoveryUrl).searchParams.get("token");
+    if (!freshRecoveryToken) throw new Error("Recovery token was not included in local mail.");
+    const activeToken = await database.query(
+      `select t.token_hash,t.expires_at,t.consumed_at from auth_tokens t
+       join users u on u.id=t.user_id
+       where u.email=$1 and t.purpose='recovery' and t.consumed_at is null`,
+      [email],
+    );
+    expect(activeToken.rows).toHaveLength(1);
+    expect(activeToken.rows[0].token_hash).toBe(createHash("sha256").update(freshRecoveryToken).digest("hex"));
+    expect(new Date(activeToken.rows[0].expires_at).getTime()).toBeGreaterThan(Date.now());
+    await page.goto(freshRecoveryUrl);
+    await page.getByLabel("New password").fill("recovered-provider-password");
+    await page.getByRole("button", { name: "Reset password" }).click();
+    await expect(page).toHaveURL(/\/auth\/login\?recovered=1/);
+    expect((await page.request.post("/api/auth/recovery/reset", {
+      data: { token: freshRecoveryToken, password: "another-recovered-password" },
+    })).status()).toBe(410);
+    await page.goto("/account");
+    await expect(page).toHaveURL(/\/auth\/login/);
+
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled({ timeout: 20_000 });
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill("recovered-provider-password");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL(/\/account$/);
+    await expect(page.getByRole("link", { name: "Provider workspace" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Staff" })).toHaveCount(0);
+    const user = await database.query(
+      "select u.id,p.id as provider_id from users u join providers p on p.user_id=u.id where u.email=$1",
+      [email],
+    );
+    expect(user.rows).toHaveLength(1);
+  } finally {
+    await database.query("delete from local_mail where recipient=$1", [email]);
+    await database.query("delete from providers where user_id in (select id from users where email=$1)", [email]);
+    await database.query("delete from users where email=$1", [email]);
+    await database.end();
+  }
+});
+
+test("provider deactivation removes owned listings and role navigation is protected", async ({ browser }) => {
+  const email = `deactivate-${randomUUID()}@example.test`;
+  const database = new Pool({ connectionString: process.env.DATABASE_URL });
+  let userId: string | undefined;
+  let listingId: string | undefined;
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const secondContext = await browser.newContext();
+  const secondPage = await secondContext.newPage();
+  try {
+    await page.goto("/auth/register");
+    await page.getByLabel("Name", { exact: true }).fill("Fictional provider");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill("synthetic-provider-password");
+    await page.getByLabel("Account type").selectOption("provider");
+    await page.getByLabel("Provider name").fill("Fictional deactivation provider");
+    await page.getByLabel("Ward").selectOption("synthetic-rushinga-1");
+    await page.getByLabel("Provider type").selectOption("goods");
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page.getByRole("heading", { name: "Check your local mail" })).toBeVisible();
+    const user = await database.query("select id from users where email=$1", [email]);
+    userId = user.rows[0]?.id;
+    expect(userId).toBeTruthy();
+    await database.query("update users set email_verified_at=now() where id=$1", [userId]);
+
+    await page.goto("/auth/login");
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill("synthetic-provider-password");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL(/\/$/);
+    const submission = await page.evaluate(async () => {
+      const response = await fetch("/api/provider/listings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "goods",
+          category: "goats",
+          title: "Synthetic listing before deactivation",
+          wardId: "synthetic-rushinga-1",
+          quantity: 1,
+          unit: "goat",
+        }),
+      });
+      return { status: response.status, body: await response.json() };
+    });
+    expect(submission.status).toBe(201);
+    listingId = submission.body.id;
+    await secondPage.goto("/auth/login");
+    await secondPage.getByLabel("Email").fill(email);
+    await secondPage.getByLabel("Password").fill("synthetic-provider-password");
+    await secondPage.getByRole("button", { name: "Sign in" }).click();
+    await secondPage.waitForURL(/\/$/);
+
+    await page.goto("/account");
+    await page.getByLabel("I understand this deactivates my account.").check();
+    await page.getByRole("button", { name: "Deactivate account" }).click();
+    await expect(page.getByRole("heading", { name: "Account deactivated" })).toBeVisible();
+
+    const state = await database.query(
+      `select u.deactivated_at,u.auth_version,p.deactivated_at as provider_deactivated_at,l.status
+       from users u join providers p on p.user_id=u.id join listings l on l.provider_id=p.id
+       where u.id=$1 and l.id=$2`,
+      [userId, listingId],
+    );
+    expect(state.rows).toHaveLength(1);
+    expect(state.rows[0].deactivated_at).toBeTruthy();
+    expect(Number(state.rows[0].auth_version)).toBeGreaterThan(0);
+    expect(state.rows[0].provider_deactivated_at).toBeTruthy();
+    expect(state.rows[0].status).toBe("REMOVED");
+    await page.goto("/inbox");
+    await expect(page).toHaveURL(/\/auth\/login/);
+    await secondPage.goto("/account");
+    await expect(secondPage).toHaveURL(/\/auth\/login/);
+  } finally {
+    if (userId) {
+      await database.query("delete from listing_events where actor_id=$1 or listing_id=$2", [userId, listingId]);
+      if (listingId) await database.query("delete from listings where id=$1", [listingId]);
+      await database.query("delete from providers where user_id=$1", [userId]);
+      await database.query("delete from local_mail where recipient=$1", [email]);
+      await database.query("delete from users where id=$1", [userId]);
+    }
+    await context.close();
+    await secondContext.close();
+    await database.end();
+  }
+});
+
+test("navigation exposes only destinations for the signed-in role", async ({ page }) => {
+  const cases = [
+    { email: "buyer@example.test", visible: ["Account", "Inbox"], hidden: ["Provider workspace", "Staff", "Support"] },
+    { email: "provider@example.test", visible: ["Account", "Inbox", "Provider workspace"], hidden: ["Staff", "Support"] },
+    { email: "staff@example.test", visible: ["Account", "Staff"], hidden: ["Provider workspace", "Support", "Inbox"] },
+    { email: "support@example.test", visible: ["Account", "Support"], hidden: ["Provider workspace", "Staff", "Inbox"] },
+  ];
+  for (const roleCase of cases) {
+    await page.goto("/auth/login");
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
+    await page.getByLabel("Email").fill(roleCase.email);
+    await page.getByLabel("Password").fill("fixture-only-password");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL(/\/$/);
+    for (const name of roleCase.visible) {
+      await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+    for (const name of roleCase.hidden) {
+      await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
+    }
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.waitForURL("/");
+  }
 });
 
 test("provider listing submission preserves goods price and quantity fields", async ({ browser }) => {
@@ -511,12 +747,14 @@ test("buyer request and provider acceptance create a participant conversation", 
   }, conversation.rows[0].id);
   expect(nonparticipant).toBe(403);
 
-  await database.query("update users set deactivated_at=now() where id='buyer-1'");
+  await database.query(
+    "update users set deactivated_at=now(),auth_version=auth_version+1 where id='buyer-1'",
+  );
   const deactivatedRead = await buyer.evaluate(async (id: string) => {
     const response = await fetch(`/api/chat/conversations/${id}/messages`);
     return response.status;
   }, conversation.rows[0].id);
-  expect(deactivatedRead).toBe(403);
+  expect(deactivatedRead).toBe(401);
   const deactivatedSend = await buyer.evaluate(async (id: string) => {
     const response = await fetch(`/api/chat/conversations/${id}/messages`, {
       method: "POST",
@@ -525,8 +763,14 @@ test("buyer request and provider acceptance create a participant conversation", 
     });
     return response.status;
   }, conversation.rows[0].id);
-  expect(deactivatedSend).toBe(403);
+  expect(deactivatedSend).toBe(401);
   await database.query("update users set deactivated_at=null where id='buyer-1'");
+  await buyer.goto("/auth/login");
+  await expect(buyer.getByRole("button", { name: "Sign in" })).toBeEnabled({ timeout: 20_000 });
+  await buyer.getByLabel("Email").fill("buyer@example.test");
+  await buyer.getByLabel("Password").fill("fixture-only-password");
+  await buyer.getByRole("button", { name: "Sign in" }).click();
+  await buyer.waitForURL(/\/$/);
 
   await database.query("update providers set deactivated_at=now() where id='provider-2'");
   const inactiveProviderRequest = await buyer.evaluate(async () => {
@@ -590,12 +834,14 @@ test("deactivated providers cannot decline a pending chat request", async ({ bro
     expect(deactivatedProvider).toBe(403);
     await database.query("update providers set deactivated_at=null where id='provider-1'");
 
-    await database.query("update users set deactivated_at=now() where id='provider-1'");
+    await database.query(
+      "update users set deactivated_at=now(),auth_version=auth_version+1 where id='provider-1'",
+    );
     const deactivatedAccount = await provider.evaluate(async (id: string) => {
       const response = await fetch(`/api/chat/requests/${id}/decline`, { method: "POST" });
       return response.status;
     }, createdRequestId);
-    expect(deactivatedAccount).toBe(403);
+    expect(deactivatedAccount).toBe(401);
     const requestWhileDeactivated = await database.query(
       "select status from chat_requests where id=$1",
       [requestId],
@@ -603,6 +849,17 @@ test("deactivated providers cannot decline a pending chat request", async ({ bro
     expect(requestWhileDeactivated.rows[0].status).toBe("PENDING");
     await database.query("update users set deactivated_at=null where id='provider-1'");
 
+    const revokedSession = await provider.evaluate(async (id: string) => {
+      const response = await fetch(`/api/chat/requests/${id}/decline`, { method: "POST" });
+      return response.status;
+    }, createdRequestId);
+    expect(revokedSession).toBe(401);
+    await provider.goto("/auth/login");
+    await expect(provider.getByRole("button", { name: "Sign in" })).toBeEnabled({ timeout: 20_000 });
+    await provider.getByLabel("Email").fill("provider@example.test");
+    await provider.getByLabel("Password").fill("fixture-only-password");
+    await provider.getByRole("button", { name: "Sign in" }).click();
+    await provider.waitForURL(/\/$/);
     const activeProvider = await provider.evaluate(async (id: string) => {
       const response = await fetch(`/api/chat/requests/${id}/decline`, { method: "POST" });
       return response.status;
