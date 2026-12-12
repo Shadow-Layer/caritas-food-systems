@@ -13,6 +13,7 @@ export async function POST(
   const session = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ error: "Sign-in required" }, { status: 401 });
   const userId = (session.user as { id: string }).id;
+  const conversationId = randomUUID();
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -91,7 +92,7 @@ export async function POST(
     }
     await client.query(
       "insert into conversations(id,request_id,buyer_id,provider_id) values($1,$2,$3,$4)",
-      [randomUUID(), id, row.buyer_id, row.provider_id],
+      [conversationId, id, row.buyer_id, row.provider_id],
     );
     await client.query("COMMIT");
   } catch (error) {
@@ -100,5 +101,5 @@ export async function POST(
   } finally {
     client.release();
   }
-  return NextResponse.json({ status: "ACCEPTED" });
+  return NextResponse.json({ status: "ACCEPTED", conversationId });
 }

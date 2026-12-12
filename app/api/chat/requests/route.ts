@@ -11,8 +11,17 @@ export async function POST(request: Request) {
   if (role !== "buyer") {
     return NextResponse.json({ error: "Buyer account required" }, { status: 403 });
   }
-  const body = await request.json();
-  if (!body.listingId) return NextResponse.json({ error: "listingId required" }, { status: 400 });
+  const body = await request.json().catch(() => null);
+  if (
+    !body ||
+    typeof body !== "object" ||
+    Array.isArray(body) ||
+    typeof body.listingId !== "string" ||
+    !body.listingId.trim() ||
+    body.listingId.length > 200
+  ) {
+    return NextResponse.json({ error: "A valid listingId is required" }, { status: 400 });
+  }
   const userId = (session.user as { id: string }).id;
   const id = randomUUID();
   const client = await pool.connect();
@@ -30,7 +39,7 @@ export async function POST(request: Request) {
        left join users u on u.id=p.user_id
        where l.id=$1
        for update of l,c`,
-      [body.listingId],
+      [body.listingId.trim()],
     );
     const row = listing.rows[0];
     if (
@@ -48,11 +57,11 @@ export async function POST(request: Request) {
     }
     await client.query(
       "update chat_requests set status='EXPIRED' where listing_id=$1 and buyer_id=$2 and status='PENDING' and expires_at<=now()",
-      [body.listingId, userId],
+      [body.listingId.trim(), userId],
     );
     await client.query(
       "insert into chat_requests(id,listing_id,buyer_id,provider_id,status,expires_at) values($1,$2,$3,$4,'PENDING',now()+interval '24 hours')",
-      [id, body.listingId, userId, row.provider_id],
+      [id, body.listingId.trim(), userId, row.provider_id],
     );
     await client.query("COMMIT");
   } catch (error) {

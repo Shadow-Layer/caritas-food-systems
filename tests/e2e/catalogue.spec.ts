@@ -53,7 +53,7 @@ test("provider workspace exposes submission fields and kind-specific controls", 
   await page.getByLabel("Email").fill("provider@example.test");
   await page.getByLabel("Password").fill("fixture-only-password");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(/\/(|inbox)$/);
+  await page.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
   await page.goto("/provider");
   await expect(page.getByRole("heading", { name: "Provider workspace" })).toBeVisible();
   await expect(page.getByLabel("Listing kind")).toBeVisible();
@@ -88,7 +88,7 @@ test("provider listing status controls show reconfirm, rejection and withdrawal 
     await provider.getByLabel("Email").fill("provider@example.test");
     await provider.getByLabel("Password").fill("fixture-only-password");
     await provider.getByRole("button", { name: "Sign in" }).click();
-    await provider.waitForURL(/\/(|inbox)$/);
+    await provider.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
 
     await provider.goto("/catalogue/goat-1");
     await expect(provider.getByRole("link", { name: "WhatsApp provider" }))
@@ -204,7 +204,7 @@ test("synthetic provider can register, verify locally, recover access and sign i
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill("synthetic-provider-password");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL(/\/$/);
+    await page.waitForURL((url) => url.pathname === "/");
 
     await page.goto("/auth/recovery");
     await page.getByLabel("Email").fill(email);
@@ -265,7 +265,7 @@ test("synthetic provider can register, verify locally, recover access and sign i
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill("recovered-provider-password");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL(/\/account$/);
+    await page.waitForURL((url) => url.pathname === "/account");
     await expect(page.getByRole("link", { name: "Provider workspace" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Staff" })).toHaveCount(0);
     const user = await database.query(
@@ -311,7 +311,7 @@ test("provider deactivation removes owned listings and role navigation is protec
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill("synthetic-provider-password");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL(/\/$/);
+    await page.waitForURL((url) => url.pathname === "/");
     const submission = await page.evaluate(async () => {
       const response = await fetch("/api/provider/listings", {
         method: "POST",
@@ -333,7 +333,7 @@ test("provider deactivation removes owned listings and role navigation is protec
     await secondPage.getByLabel("Email").fill(email);
     await secondPage.getByLabel("Password").fill("synthetic-provider-password");
     await secondPage.getByRole("button", { name: "Sign in" }).click();
-    await secondPage.waitForURL(/\/$/);
+    await secondPage.waitForURL((url) => url.pathname === "/");
 
     const sessionCookies = await context.cookies();
     const cookieHeader = sessionCookies.map(({ name, value }) => `${name}=${value}`).join("; ");
@@ -392,7 +392,7 @@ test("navigation exposes only destinations for the signed-in role", async ({ pag
     await page.getByLabel("Email").fill(roleCase.email);
     await page.getByLabel("Password").fill("fixture-only-password");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL(/\/$/);
+    await page.waitForURL((url) => url.pathname === "/");
     for (const name of roleCase.visible) {
       await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
     }
@@ -400,7 +400,7 @@ test("navigation exposes only destinations for the signed-in role", async ({ pag
       await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
     }
     await page.getByRole("button", { name: "Sign out" }).click();
-    await page.waitForURL("/");
+    await page.waitForURL((url) => url.pathname === "/");
   }
 });
 
@@ -411,7 +411,7 @@ test("provider listing submission preserves goods price and quantity fields", as
   await provider.getByLabel("Email").fill("provider@example.test");
   await provider.getByLabel("Password").fill("fixture-only-password");
   await provider.getByRole("button", { name: "Sign in" }).click();
-  await provider.waitForURL(/\/(|inbox)$/);
+  await provider.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
 
   const invalidSubmission = await provider.evaluate(async () => {
     const response = await fetch("/api/provider/listings", {
@@ -475,13 +475,11 @@ test("provider listing submission preserves goods price and quantity fields", as
   await staff.getByLabel("Email").fill("staff@example.test");
   await staff.getByLabel("Password").fill("fixture-only-password");
   await staff.getByRole("button", { name: "Sign in" }).click();
-  await staff.waitForURL(/\/(|inbox)$/);
+  await staff.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
   await staff.goto("/staff");
   await expect(staff.getByRole("heading", { name: "Moderation workspace" })).toBeVisible();
   const listingCard = staff.locator("article").filter({ hasText: submission.body.id });
-  const approveForm = listingCard.locator("form").filter({
-    has: listingCard.getByRole("button", { name: "Approve listing" }),
-  });
+  const approveForm = listingCard.locator("form").filter({ hasText: "Approve listing" });
   await approveForm.getByLabel("Decision reason").fill("Synthetic regression");
   await approveForm.getByRole("button", { name: "Approve listing" }).click();
   await expect(listingCard).toContainText("PUBLISHED");
@@ -515,11 +513,10 @@ test("provider listing submission preserves goods price and quantity fields", as
   expect(serviceSubmission.status).toBe(201);
   await staff.goto("/staff");
   const serviceCard = staff.locator("article").filter({ hasText: serviceSubmission.body.id });
-  const serviceApproveForm = serviceCard.locator("form").filter({
-    has: serviceCard.getByRole("button", { name: "Approve listing" }),
-  });
+  const serviceApproveForm = serviceCard.locator("form").filter({ hasText: "Approve listing" });
   await serviceApproveForm.getByLabel("Decision reason").fill("Synthetic service review");
   await serviceApproveForm.getByRole("button", { name: "Approve listing" }).click();
+  await expect(serviceCard).toContainText("PUBLISHED");
   const publicService = await staff.evaluate(async (id: string) => {
     const response = await fetch(`/api/listings/${id}`);
     return response.json();
@@ -532,11 +529,10 @@ test("provider listing submission preserves goods price and quantity fields", as
   const priorExpiry = new Date(publicService.listing.expires_at).getTime();
   await staff.goto("/staff");
   const servicePublishedCard = staff.locator("article").filter({ hasText: serviceSubmission.body.id });
-  const reconfirmForm = servicePublishedCard.locator("form").filter({
-    has: servicePublishedCard.getByRole("button", { name: "Reconfirm listing" }),
-  });
+  const reconfirmForm = servicePublishedCard.locator("form").filter({ hasText: "Reconfirm listing" });
   await reconfirmForm.getByLabel("Decision reason").fill("Synthetic reconfirmation");
   await reconfirmForm.getByRole("button", { name: "Reconfirm listing" }).click();
+  await expect(reconfirmForm.getByRole("status")).toHaveText("Decision recorded.", { timeout: 15_000 });
   const reconfirmedService = await staff.evaluate(async (id: string) => {
     const response = await fetch(`/api/listings/${id}`);
     return response.json();
@@ -565,9 +561,7 @@ test("provider listing submission preserves goods price and quantity fields", as
   expect(correction.body.status).toBe("PENDING_CORRECTION");
   await staff.goto("/staff");
   const correctionCard = staff.locator("article").filter({ hasText: submission.body.id });
-  const rejectForm = correctionCard.locator("form").filter({
-    has: correctionCard.getByRole("button", { name: "Request correction" }),
-  });
+  const rejectForm = correctionCard.locator("form").filter({ hasText: "Request correction" });
   await rejectForm.getByLabel("Decision reason").fill("Synthetic correction feedback");
   await rejectForm.getByRole("button", { name: "Request correction" }).click();
   await expect(correctionCard).toContainText("PENDING_CORRECTION");
@@ -578,16 +572,17 @@ test("provider listing submission preserves goods price and quantity fields", as
   expect(hiddenCorrection).toBe(404);
   await staff.goto("/staff");
   const serviceWithdrawCard = staff.locator("article").filter({ hasText: serviceSubmission.body.id });
-  const withdrawForm = serviceWithdrawCard.locator("form").filter({
-    has: serviceWithdrawCard.getByRole("button", { name: "Withdraw listing" }),
-  });
+  const withdrawForm = serviceWithdrawCard.locator("form").filter({ hasText: "Withdraw listing" });
   await withdrawForm.getByLabel("Decision reason").fill("Synthetic withdrawal");
   await withdrawForm.getByRole("button", { name: "Withdraw listing" }).click();
+  await expect(withdrawForm.getByRole("status")).toHaveText("Decision recorded.", { timeout: 15_000 });
   const withdrawnService = await staff.evaluate(async (id: string) => {
     const response = await fetch(`/api/listings/${id}`);
     return response.status;
   }, serviceSubmission.body.id);
   expect(withdrawnService).toBe(404);
+  await staff.goto("/staff");
+  await expect(staff.locator("article").filter({ hasText: serviceSubmission.body.id })).toHaveCount(0);
 
   await providerContext.close();
   await staffContext.close();
@@ -600,7 +595,7 @@ test("buyer can retry a request after its prior request expires", async ({ brows
   await buyer.getByLabel("Email").fill("buyer@example.test");
   await buyer.getByLabel("Password").fill("fixture-only-password");
   await buyer.getByRole("button", { name: "Sign in" }).click();
-  await buyer.waitForURL(/\/(|inbox)$/);
+  await buyer.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
 
   const database = new Pool({ connectionString: process.env.DATABASE_URL });
   const requestIds: string[] = [];
@@ -661,7 +656,7 @@ test("support can withdraw authority or close an assisted enquiry", async ({ bro
     await support.getByLabel("Email").fill("support@example.test");
     await support.getByLabel("Password").fill("fixture-only-password");
     await support.getByRole("button", { name: "Sign in" }).click();
-    await support.waitForURL(/\/(|inbox)$/);
+    await support.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
 
     await database.query(
       `insert into listings(id,provider_id,ward_id,kind,category,title,status)
@@ -745,7 +740,7 @@ test("support can withdraw authority or close an assisted enquiry", async ({ bro
       await unauthorized.getByLabel("Email").fill(email);
       await unauthorized.getByLabel("Password").fill("fixture-only-password");
       await unauthorized.getByRole("button", { name: "Sign in" }).click();
-      await unauthorized.waitForURL(/\/(|inbox)$/);
+      await unauthorized.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
       const denied = await unauthorized.evaluate(async (id: string) => {
         const response = await fetch(`/api/staff/assisted-enquiries/${id}`, {
           method: "PATCH",
@@ -772,7 +767,7 @@ test("support can withdraw authority or close an assisted enquiry", async ({ bro
     await expect(withdrawSection.getByRole("button", { name: "Withdraw authority" })).toBeVisible();
     await withdrawSection.getByLabel("Decision reason").fill("Synthetic authority withdrawal");
     await withdrawSection.getByRole("button", { name: "Withdraw authority" }).click();
-    await expect(support.getByText("WITHDRAWN")).toBeVisible();
+    await expect(support.getByText("WITHDRAWN")).toBeVisible({ timeout: 15_000 });
 
     const closedCase = await support.evaluate(async () => {
       const response = await fetch("/api/staff/assisted-enquiries", {
@@ -821,6 +816,7 @@ test("support can withdraw authority or close an assisted enquiry", async ({ bro
 });
 
 test("reviews, private reports and forum moderation stay on separate surfaces", async ({ browser, request }) => {
+  test.setTimeout(180_000);
   const marker = randomUUID();
   const reviewBody = `Synthetic review ${marker}`;
   const reportBody = `Synthetic private report ${marker}`;
@@ -846,7 +842,7 @@ test("reviews, private reports and forum moderation stay on separate surfaces", 
     await buyer.getByLabel("Email").fill("buyer@example.test");
     await buyer.getByLabel("Password").fill("fixture-only-password");
     await buyer.getByRole("button", { name: "Sign in" }).click();
-    await buyer.waitForURL(/\/(|inbox)$/);
+    await buyer.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
     const invalidReportTargets = await buyer.evaluate(async () => {
       const inputs = [
         { providerId: "", listingId: "goat-1" },
@@ -890,10 +886,20 @@ test("reviews, private reports and forum moderation stay on separate surfaces", 
     expect(updatedReview.result.status).toBe("UPDATED");
     await buyer.goto("/catalogue/goat-1");
     await expect(buyer.getByLabel("Private report details")).toBeVisible();
-    await expect(buyer.getByLabel("Review")).toBeVisible();
-    await buyer.getByLabel("Review").fill(`${reviewBody} from workspace`);
-    await buyer.getByRole("button", { name: "Save provider review" }).click();
-    await expect(buyer.getByText("Submitted.")).toBeVisible();
+    await expect(buyer.getByRole("textbox", { name: "Review" })).toBeVisible();
+    const reviewInput = buyer.getByRole("textbox", { name: "Review" });
+    await expect(reviewInput).toBeEditable();
+    await reviewInput.fill(`${reviewBody} from workspace`);
+    await expect(reviewInput).toHaveValue(`${reviewBody} from workspace`);
+    const reviewResponsePromise = buyer.waitForResponse(
+      (response) => response.url().endsWith("/api/reviews") && response.request().method() === "POST",
+    );
+    await buyer.getByRole("button", { name: "Update provider review" }).click();
+    const reviewResponse = await reviewResponsePromise;
+    expect(reviewResponse.status()).toBe(200);
+    expect(reviewResponse.request().postDataJSON().body).toBe(`${reviewBody} from workspace`);
+    const reviewForm = buyer.locator("form").filter({ has: reviewInput });
+    await expect(reviewForm.getByRole("status")).toHaveText("Submitted.");
     const savedReview = await database.query(
       "select id,body,count(*) over() as total from reviews where provider_id='provider-1' and reviewer_id='buyer-1'",
     );
@@ -909,21 +915,36 @@ test("reviews, private reports and forum moderation stay on separate surfaces", 
     await provider.getByLabel("Email").fill("provider@example.test");
     await provider.getByLabel("Password").fill("fixture-only-password");
     await provider.getByRole("button", { name: "Sign in" }).click();
-    await provider.waitForURL(/\/(|inbox)$/);
-    const reply = await provider.evaluate(async (id: string) => {
-      const response = await fetch(`/api/reviews/${id}/reply`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body: "Synthetic provider reply" }),
-      });
-      return response.status;
-    }, savedReviewId);
-    expect(reply).toBe(200);
+    await provider.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
+    await provider.goto("/providers/provider-1/reviews");
+    const reviewCard = provider.locator("article").filter({ hasText: `${reviewBody} from workspace` });
+    const replyInput = reviewCard.getByLabel("Provider reply");
+    const replyButton = reviewCard.getByRole("button", { name: "Save reply" });
+    await expect(replyInput).toBeEditable();
+    await replyInput.fill("Synthetic provider reply");
+    const replyResponsePromise = provider.waitForResponse(
+      (response) => response.url().endsWith(`/api/reviews/${savedReviewId}/reply`) &&
+        response.request().method() === "POST",
+    );
+    await replyButton.click();
+    const replyResponse = await replyResponsePromise;
+    expect(replyResponse.status()).toBe(200);
+    await expect(reviewCard.getByText("Reply saved.")).toBeVisible({ timeout: 15_000 });
+    await provider.goto("/catalogue/goat-1");
+    await expect(provider.getByText("Provider reply: Synthetic provider reply")).toBeVisible();
+    const publicReview = await request.get("/api/providers/provider-1/reviews");
+    expect(await publicReview.text()).toContain("Synthetic provider reply");
     await providerContext.close();
 
     await buyer.getByLabel("Private report details").fill(reportBody);
+    const reportResponsePromise = buyer.waitForResponse(
+      (response) => response.url().endsWith("/api/reports") && response.request().method() === "POST",
+    );
     await buyer.getByRole("button", { name: "Send private report" }).click();
-    await expect(buyer.getByText("Submitted.")).toBeVisible();
+    const reportResponse = await reportResponsePromise;
+    expect(reportResponse.status()).toBe(200);
+    const reportForm = buyer.locator("form").filter({ has: buyer.getByLabel("Private report details") });
+    await expect(reportForm.getByRole("status")).toHaveText("Submitted.");
     const savedReport = await database.query(
       "select id from private_reports where reporter_id='buyer-1' and body=$1",
       [reportBody],
@@ -959,7 +980,7 @@ test("reviews, private reports and forum moderation stay on separate surfaces", 
     await moderator.getByLabel("Email").fill("staff@example.test");
     await moderator.getByLabel("Password").fill("fixture-only-password");
     await moderator.getByRole("button", { name: "Sign in" }).click();
-    await moderator.waitForURL(/\/(|inbox)$/, { timeout: 10_000 });
+    await moderator.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox", { timeout: 10_000 });
     const triage = await moderator.evaluate(async (id: string) => {
       const response = await fetch("/api/staff/reports", { method: "GET" });
       const body = await response.json();
@@ -971,8 +992,9 @@ test("reviews, private reports and forum moderation stay on separate surfaces", 
     const reportCard = moderator.locator("article").filter({ hasText: reportBody });
     await expect(reportCard).toBeVisible();
     await expect(reportCard.getByRole("button", { name: "Triage report" })).toBeVisible();
-    await reportCard.getByLabel("Decision reason").fill("Synthetic staff review");
-    await reportCard.getByRole("button", { name: "Triage report" }).click();
+    const triageForm = reportCard.locator("form").filter({ hasText: "Triage report" });
+    await triageForm.getByLabel("Decision reason").fill("Synthetic staff review");
+    await triageForm.getByRole("button", { name: "Triage report" }).click();
     await expect(reportCard).toContainText("TRIAGED");
     await moderator.goto("/forum");
     await expect(moderator.getByLabel("Post title")).toBeVisible();
@@ -985,9 +1007,10 @@ test("reviews, private reports and forum moderation stay on separate surfaces", 
     await moderator.goto("/staff");
     const forumCard = moderator.locator("article").filter({ hasText: savedForumId });
     await expect(forumCard.getByRole("button", { name: "Hide post" })).toBeVisible();
-    await forumCard.getByLabel("Decision reason").fill("Synthetic moderation decision");
-    await forumCard.getByRole("button", { name: "Hide post" }).click();
-    await expect(forumCard).toContainText("HIDDEN");
+    const hideForm = forumCard.locator("form").filter({ hasText: "Hide post" });
+    await hideForm.getByLabel("Decision reason").fill("Synthetic moderation decision");
+    await hideForm.getByRole("button", { name: "Hide post" }).click();
+    await expect(forumCard).toContainText("HIDDEN", { timeout: 15_000 });
     await moderator.goto("/forum");
     await expect(moderator.getByText(forumTitle)).toHaveCount(0);
     await moderatorContext.close();
@@ -1018,7 +1041,7 @@ test("buyer request and provider acceptance create a participant conversation", 
   await buyer.getByLabel("Email").fill("buyer@example.test");
   await buyer.getByLabel("Password").fill("fixture-only-password");
   await buyer.getByRole("button", { name: "Sign in" }).click();
-  await buyer.waitForURL(/\/(|inbox)$/);
+  await buyer.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
 
   const requestResponse = await buyer.evaluate(async () => {
     const response = await fetch("/api/chat/requests", {
@@ -1045,7 +1068,7 @@ test("buyer request and provider acceptance create a participant conversation", 
   await secondProvider.getByLabel("Email").fill("provider-two@example.test");
   await secondProvider.getByLabel("Password").fill("fixture-only-password");
   await secondProvider.getByRole("button", { name: "Sign in" }).click();
-  await secondProvider.waitForURL(/\/(|inbox)$/);
+  await secondProvider.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
   const wrongProvider = await secondProvider.evaluate(async (id: string) => {
     const response = await fetch(`/api/chat/requests/${id}/accept`, { method: "POST" });
     return response.status;
@@ -1057,7 +1080,7 @@ test("buyer request and provider acceptance create a participant conversation", 
   await provider.getByLabel("Email").fill("provider@example.test");
   await provider.getByLabel("Password").fill("fixture-only-password");
   await provider.getByRole("button", { name: "Sign in" }).click();
-  await provider.waitForURL(/\/(|inbox)$/);
+  await provider.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
 
   const acceptResponses = await provider.evaluate(async (id: string) => {
     return Promise.all([1, 2].map(async () => {
@@ -1079,7 +1102,7 @@ test("buyer request and provider acceptance create a participant conversation", 
   await support.getByLabel("Email").fill("support@example.test");
   await support.getByLabel("Password").fill("fixture-only-password");
   await support.getByRole("button", { name: "Sign in" }).click();
-  await support.waitForURL(/\/(|inbox)$/);
+  await support.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
   const nonparticipant = await support.evaluate(async (id: string) => {
     const response = await fetch(`/api/chat/conversations/${id}/messages`);
     return response.status;
@@ -1109,7 +1132,7 @@ test("buyer request and provider acceptance create a participant conversation", 
   await buyer.getByLabel("Email").fill("buyer@example.test");
   await buyer.getByLabel("Password").fill("fixture-only-password");
   await buyer.getByRole("button", { name: "Sign in" }).click();
-  await buyer.waitForURL(/\/$/);
+  await buyer.waitForURL((url) => url.pathname === "/");
 
   await database.query("update providers set deactivated_at=now() where id='provider-2'");
   const inactiveProviderRequest = await buyer.evaluate(async () => {
@@ -1144,13 +1167,13 @@ test("deactivated providers cannot decline a pending chat request", async ({ bro
     await buyer.getByLabel("Email").fill("buyer@example.test");
     await buyer.getByLabel("Password").fill("fixture-only-password");
     await buyer.getByRole("button", { name: "Sign in" }).click();
-    await buyer.waitForURL(/\/(|inbox)$/);
+    await buyer.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
 
     await provider.goto("/auth/login");
     await provider.getByLabel("Email").fill("provider@example.test");
     await provider.getByLabel("Password").fill("fixture-only-password");
     await provider.getByRole("button", { name: "Sign in" }).click();
-    await provider.waitForURL(/\/(|inbox)$/);
+    await provider.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
 
     const request = await buyer.evaluate(async () => {
       const response = await fetch("/api/chat/requests", {
@@ -1158,6 +1181,7 @@ test("deactivated providers cannot decline a pending chat request", async ({ bro
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ listingId: "goat-1" }),
       });
+
       return { status: response.status, body: await response.json() };
     });
     expect(request.status).toBe(200);
@@ -1198,7 +1222,7 @@ test("deactivated providers cannot decline a pending chat request", async ({ bro
     await provider.getByLabel("Email").fill("provider@example.test");
     await provider.getByLabel("Password").fill("fixture-only-password");
     await provider.getByRole("button", { name: "Sign in" }).click();
-    await provider.waitForURL(/\/$/);
+    await provider.waitForURL((url) => url.pathname === "/");
     const activeProvider = await provider.evaluate(async (id: string) => {
       const response = await fetch(`/api/chat/requests/${id}/decline`, { method: "POST" });
       return response.status;

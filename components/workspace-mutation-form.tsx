@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 type Props = {
@@ -23,6 +23,9 @@ export default function WorkspaceMutationForm({
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => setHydrated(true), []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -51,18 +54,18 @@ export default function WorkspaceMutationForm({
   }
 
   return (
-    <form onSubmit={submit}>
+    <form method="post" onSubmit={submit}>
       <label>
         {reasonLabel}
-        <textarea name="reason" minLength={3} maxLength={500} required />
+        <textarea name="reason" minLength={3} maxLength={500} required disabled={!hydrated || pending} />
       </label>
       {outcomeLabel && (
         <label>
           {outcomeLabel}
-          <textarea name="outcome" maxLength={500} required />
+          <textarea name="outcome" maxLength={500} required disabled={!hydrated || pending} />
         </label>
       )}
-      <button type="submit" disabled={pending}>
+      <button type="submit" disabled={!hydrated || pending}>
         {pending ? "Saving…" : submitLabel}
       </button>
       {message && <p role="status">{message}</p>}

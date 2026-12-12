@@ -32,6 +32,7 @@ export default async function ProviderPage() {
     <section>
       <h1>Provider workspace</h1>
       <p><strong>{provider.rows[0].name}</strong> · manage only this provider&apos;s listings.</p>
+      <p><a href={`/providers/${provider.rows[0].id}/reviews`}>Review and reply to provider feedback</a></p>
       <h2>Submit a listing</h2>
       <ProviderListingForm wards={wards.rows} />
       <h2>Your listings</h2>

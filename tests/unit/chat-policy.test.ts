@@ -4,6 +4,7 @@ import {
   canAcceptChatRequest,
   canAccessConversation,
   canCreateConversation,
+  validateChatMessage,
 } from "../../lib/policy/chat";
 
 test("only pending unexpired requests are accepted by the provider", () => {
@@ -62,4 +63,11 @@ test("conversation creation requires the listing to remain eligible", () => {
     expiresAt: "2026-12-12T18:00:00Z",
     inAppChat: true,
   }, new Date("2026-12-12T17:59:59Z")), false);
+});
+
+test("chat messages require non-empty text of at most 4000 characters", () => {
+  assert.equal(validateChatMessage("hello").valid, true);
+  assert.equal(validateChatMessage("  ").valid, false);
+  assert.equal(validateChatMessage("x".repeat(4001)).valid, false);
+  assert.equal(validateChatMessage("x".repeat(4000)).valid, true);
 });

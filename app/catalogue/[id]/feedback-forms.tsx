@@ -1,10 +1,11 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 type Props = {
   listingId: string;
   providerId: string;
+  initialReview?: { body: string; rating: number };
 };
 
 function FeedbackForm({
@@ -12,11 +13,13 @@ function FeedbackForm({
   buttonLabel,
   children,
   payload,
+  resetOnSuccess = true,
 }: {
   endpoint: string;
   buttonLabel: string;
   children: React.ReactNode;
   payload: (form: FormData) => Record<string, string | number>;
+  resetOnSuccess?: boolean;
 }) {
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
@@ -37,7 +40,7 @@ function FeedbackForm({
       setMessage(result.error ?? "Unable to submit.");
       return;
     }
-    formElement.reset();
+    if (resetOnSuccess) formElement.reset();
     setMessage("Submitted.");
   }
 
@@ -52,7 +55,12 @@ function FeedbackForm({
   );
 }
 
-export default function FeedbackForms({ listingId, providerId }: Props) {
+export default function FeedbackForms({ listingId, providerId, initialReview }: Props) {
+  const [review, setReview] = useState(initialReview?.body ?? "");
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => setHydrated(true), []);
+
   return (
     <section className="card-grid" aria-label="Private report and provider review">
       <FeedbackForm
@@ -73,7 +81,8 @@ export default function FeedbackForms({ listingId, providerId }: Props) {
       </FeedbackForm>
       <FeedbackForm
         endpoint="/api/reviews"
-        buttonLabel="Save provider review"
+        buttonLabel={initialReview ? "Update provider review" : "Save provider review"}
+        resetOnSuccess={false}
         payload={(form) => ({
           providerId,
           body: String(form.get("review") ?? "").trim(),
@@ -83,7 +92,7 @@ export default function FeedbackForms({ listingId, providerId }: Props) {
         <h2>Review this provider</h2>
         <label>
           Rating
-          <select name="rating" defaultValue="5">
+          <select name="rating" defaultValue={String(initialReview?.rating ?? 5)}>
             {[1, 2, 3, 4, 5].map((rating) => (
               <option value={rating} key={rating}>{rating}</option>
             ))}
@@ -91,7 +100,14 @@ export default function FeedbackForms({ listingId, providerId }: Props) {
         </label>
         <label>
           Review
-          <textarea name="review" maxLength={4000} required />
+          <textarea
+            name="review"
+            maxLength={4000}
+            required
+            readOnly={!hydrated}
+            value={review}
+            onChange={(event) => setReview(event.currentTarget.value)}
+          />
         </label>
       </FeedbackForm>
     </section>

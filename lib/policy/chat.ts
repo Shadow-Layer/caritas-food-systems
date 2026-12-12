@@ -23,6 +23,13 @@ export function canAccessConversation(
   return participantIds.includes(actingUserId);
 }
 
+export function validateChatMessage(value: unknown): { valid: boolean; message?: string } {
+  if (typeof value !== "string" || !value.trim() || value.trim().length > 4000) {
+    return { valid: false, message: "Message must be between 1 and 4000 characters." };
+  }
+  return { valid: true };
+}
+
 export function canCreateConversation(
   listing: {
     status: string;
