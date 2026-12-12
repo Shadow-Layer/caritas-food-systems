@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { randomUUID } from "node:crypto";
 import { canManageAssistedEnquiry } from "@/lib/policy/trust";
+import { parseOptionalTargetId } from "@/lib/policy/target-validation";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -40,16 +41,38 @@ export async function POST(request: Request) {
   ) {
     return NextResponse.json({ error: "Withdrawable authority is required" }, { status: 400 });
   }
+  const listingTarget = parseOptionalTargetId(body.listingId);
+  if (!listingTarget.valid) {
+    return NextResponse.json({ error: "Invalid listing target" }, { status: 400 });
+  }
   const id = randomUUID();
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    if (listingTarget.id) {
+      const eligibleListing = await client.query(
+        `select 1 from listings l
+         join wards w on w.id=l.ward_id
+         join providers p on p.id=l.provider_id
+         left join users u on u.id=p.user_id
+         join listing_contacts c on c.listing_id=l.id
+         where l.id=$1 and l.status='PUBLISHED' and l.withdrawn_at is null
+           and l.expires_at > now() and p.deactivated_at is null
+           and u.deactivated_at is null
+         for share of l,p`,
+        [listingTarget.id],
+      );
+      if (!eligibleListing.rows[0]) {
+        await client.query("ROLLBACK");
+        return NextResponse.json({ error: "Eligible listing unavailable" }, { status: 404 });
+      }
+    }
     await client.query(
       "insert into assisted_enquiries(id,support_user_id,listing_id,subject,authority_basis,status) values($1,$2,$3,$4,$5,'OPEN')",
       [
         id,
         (session.user as { id: string }).id,
-        body.listingId ?? null,
+        listingTarget.id,
         typeof body.subject === "string" && body.subject.trim() ? body.subject.trim() : null,
         body.authorityBasis.trim(),
       ],

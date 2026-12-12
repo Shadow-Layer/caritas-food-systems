@@ -35,3 +35,19 @@ These are local synthetic workflows, not authorization for a live service. Repor
 ## Commit
 
 `feat: add staff and support workspaces` (implementation and this report committed together).
+
+## Fix-loop round 1 — target validation
+
+The review issue came from forwarding `listingId`, `providerId`, and report `listingId` into inserts without validating target syntax or checking referenced rows. PostgreSQL FK failures therefore surfaced as 500s. Assisted enquiries also accepted existing but unpublished, withdrawn, expired, or inactive-provider listings.
+
+- Added `parseOptionalTargetId` to reject blank/non-string IDs with 400 while preserving omitted/null optional targets.
+- Assisted-enquiry creation now checks the public-eligibility conditions (published, not withdrawn, unexpired, active provider/account, and required listing relations) within its insert transaction. Missing or ineligible targets receive the same generic 404; row locks avoid a target disappearing between validation and insert.
+- Private-report creation validates optional provider/listing IDs, checks both targets under key-share locks, and returns a generic 404 for either missing target before inserting. No target fields or record details are returned in error responses.
+- Added unit cases for optional ID parsing and route/browser assertions for blank, non-string, nonexistent, and ineligible targets, plus identical generic errors for missing report targets.
+
+Verification for this fix loop:
+
+- `npm run verify` — passed; 37 unit tests, lint, and TypeScript.
+- `npm run build` — passed.
+- `npm run test:e2e -- --list` — passed; 15 tests discovered.
+- Targeted E2E execution attempted; could not complete because PostgreSQL connections to `::1:5432` and `127.0.0.1:5432` were refused. `pg_isready` also found ports 5432 and 55432 unavailable, so route/browser assertions and DB integration remain unverified here.

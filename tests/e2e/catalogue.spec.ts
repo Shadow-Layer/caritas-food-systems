@@ -647,12 +647,36 @@ test("support can withdraw authority or close an assisted enquiry", async ({ bro
   const support = await supportContext.newPage();
   const database = new Pool({ connectionString: process.env.DATABASE_URL });
   const enquiryIds: string[] = [];
+  const ineligibleListingId = `synthetic-ineligible-${randomUUID()}`;
   try {
     await support.goto("/auth/login");
     await support.getByLabel("Email").fill("support@example.test");
     await support.getByLabel("Password").fill("fixture-only-password");
     await support.getByRole("button", { name: "Sign in" }).click();
     await support.waitForURL(/\/(|inbox)$/);
+
+    await database.query(
+      `insert into listings(id,provider_id,ward_id,kind,category,title,status)
+       select $1,provider_id,ward_id,'goods','goats','Synthetic ineligible enquiry target','SUBMITTED'
+       from listings where id='goat-1'`,
+      [ineligibleListingId],
+    );
+    const invalidAssistedTargetStatuses = await Promise.all(
+      ["", "  ", 42, "missing-listing", ineligibleListingId].map((listingId) =>
+        support.evaluate(async (targetId: unknown) => {
+          const response = await fetch("/api/staff/assisted-enquiries", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              listingId: targetId,
+              authorityBasis: "Fictional test participant consent",
+            }),
+          });
+          return response.status;
+        }, listingId),
+      ),
+    );
+    expect(invalidAssistedTargetStatuses).toEqual([400, 400, 400, 404, 404]);
 
     const opened = await support.evaluate(async () => {
       const response = await fetch("/api/staff/assisted-enquiries", {
@@ -743,6 +767,7 @@ test("support can withdraw authority or close an assisted enquiry", async ({ bro
         [enquiryIds],
       );
     }
+    await database.query("delete from listings where id=$1", [ineligibleListingId]);
     await database.end();
     await supportContext.close();
   }
@@ -775,6 +800,29 @@ test("reviews, private reports and forum moderation stay on separate surfaces", 
     await buyer.getByLabel("Password").fill("fixture-only-password");
     await buyer.getByRole("button", { name: "Sign in" }).click();
     await buyer.waitForURL(/\/(|inbox)$/);
+    const invalidReportTargets = await buyer.evaluate(async () => {
+      const inputs = [
+        { providerId: "", listingId: "goat-1" },
+        { providerId: 42, listingId: "goat-1" },
+        { listingId: 42 },
+        { providerId: "missing-provider", listingId: "goat-1" },
+        { listingId: "missing-listing" },
+      ];
+      const responses = await Promise.all(
+        inputs.map(async (target) => {
+          const response = await fetch("/api/reports", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...target, body: "Synthetic invalid-target report" }),
+          });
+          return { status: response.status, result: await response.json() };
+        }),
+      );
+      return responses;
+    });
+    expect(invalidReportTargets.map((result) => result.status)).toEqual([400, 400, 400, 404, 404]);
+    expect(invalidReportTargets[3].result.error).toBe("Report target not found");
+    expect(invalidReportTargets[4].result.error).toBe("Report target not found");
     const firstReview = await buyer.evaluate(async (body: string) => {
       const response = await fetch("/api/reviews", {
         method: "POST",
