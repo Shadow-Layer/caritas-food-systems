@@ -2,6 +2,7 @@
 
 - Worktree: `Shadow-Layer/caritas-food-systems`
 - SHA reference: `0905a90180a792bda26b0ce2e358bdf20f451425`
+- SHA reuse: owner states that they own SHA; third-party dependency/asset/contributor obligations remain subject to review before redistribution
 - Test database: local disposable PostgreSQL 16 on `127.0.0.1:5432`
 - Unit tests: 19 passed
 - PostgreSQL integration test: 1 passed
