@@ -1,6 +1,10 @@
+import Link from "next/link";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { getPublicListing } from "@/lib/domain/listings";
 import { notFound } from "next/navigation";
 import { normalizeWhatsAppNumber } from "@/lib/policy/contact";
+import FeedbackForms from "./feedback-forms";
 
 export default async function ListingDetail({
   params,
@@ -10,6 +14,7 @@ export default async function ListingDetail({
   const { id } = await params;
   const listing = await getPublicListing(id);
   if (!listing) notFound();
+  const session = await getServerSession(authOptions);
   const whatsappRoute = listing.whatsapp
     ? normalizeWhatsAppNumber(listing.whatsapp)
     : null;
@@ -44,6 +49,14 @@ export default async function ListingDetail({
       </div>
       {!listing.in_app_chat && !listing.phone && !listing.sms && !whatsappRoute && (
         <p className="notice">No direct route is currently available.</p>
+      )}
+      <h2>Feedback</h2>
+      {session?.user ? (
+        <FeedbackForms listingId={listing.id} providerId={listing.provider_id} />
+      ) : (
+        <p><Link href={`/auth/login?callbackUrl=${encodeURIComponent(`/catalogue/${listing.id}`)}`}>
+          Sign in to report a concern privately or review this provider
+        </Link></p>
       )}
     </article>
   );

@@ -22,20 +22,31 @@ export async function POST(request: Request) {
   if (!session?.user || !role || !canTriageReport(role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Invalid triage" }, { status: 400 });
+  }
+  const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
   if (!body.reportId || !["TRIAGED","ESCALATED","CLOSED"].includes(body.status)) {
     return NextResponse.json({ error: "Invalid triage" }, { status: 400 });
+  }
+  if (reason.length < 3 || reason.length > 500) {
+    return NextResponse.json({ error: "A decision reason is required" }, { status: 400 });
   }
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query(
-      "update private_reports set status=$2 where id=$1",
+    const updated = await client.query(
+      "update private_reports set status=$2 where id=$1 and status!='CLOSED' returning id",
       [body.reportId, body.status],
     );
+    if (!updated.rows[0]) {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "Open report not found" }, { status: 409 });
+    }
     await client.query(
       "insert into report_events(report_id,actor_id,action,reason) values($1,$2,$3,$4)",
-      [body.reportId, (session.user as { id: string }).id, body.status, body.reason ?? null],
+      [body.reportId, (session.user as { id: string }).id, body.status, reason],
     );
     await client.query("COMMIT");
   } catch (error) {
