@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import pg from "pg";
 import { isSyntheticSeedGuarded } from "../lib/policy/syntheticSeed";
+import { getListingFreshnessInterval } from "../lib/config/listing-freshness";
 
 async function main() {
   const databaseUrl =
@@ -46,8 +47,11 @@ async function main() {
     await client.query(
       "INSERT INTO providers (id,user_id,name,ward_id,type) VALUES ('provider-1','provider-1','Fictional Rushinga Goat Seller','synthetic-rushinga-1','goods'),('provider-2','provider-user-2','Fictional Mbire Livestock Service','synthetic-mbire-1','services')",
     );
+    const goodsInterval = getListingFreshnessInterval("goods");
+    const serviceInterval = getListingFreshnessInterval("service");
     await client.query(
-      "INSERT INTO listings (id,provider_id,ward_id,kind,category,title,description,quantity,unit,asking_price,currency,asking_price_date,status,confirmed_at,expires_at) VALUES ('goat-1','provider-1','synthetic-rushinga-1','goods','goats','Fictional goat offer','Illustrative synthetic goats for local testing.',8,'goats',240,'USD','2026-12-12','PUBLISHED',now(),now() + interval '7 days'),('service-1','provider-2','synthetic-mbire-1','service','livestock_services','Fictional livestock service','Illustrative veterinary/advice service; no real provider.',NULL,NULL,NULL,NULL,NULL,'PUBLISHED',now(),now() + interval '30 days')",
+      "INSERT INTO listings (id,provider_id,ward_id,kind,category,title,description,quantity,unit,asking_price,currency,asking_price_date,status,confirmed_at,expires_at) VALUES ('goat-1','provider-1','synthetic-rushinga-1','goods','goats','Fictional goat offer','Illustrative synthetic goats for local testing.',8,'goats',240,'USD','2026-12-12','PUBLISHED',now(),now() + $1::interval),('service-1','provider-2','synthetic-mbire-1','service','livestock_services','Fictional livestock service','Illustrative veterinary/advice service; no real provider.',NULL,NULL,NULL,NULL,NULL,'PUBLISHED',now(),now() + $2::interval)",
+      [goodsInterval, serviceInterval],
     );
     await client.query(
       "INSERT INTO listing_contacts (listing_id,phone,sms,whatsapp,phone_consent,sms_consent,whatsapp_consent,in_app_chat) VALUES ('goat-1',NULL,NULL,NULL,false,false,false,true),('service-1',NULL,NULL,NULL,false,false,false,true)",

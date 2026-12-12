@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { pool } from "@/lib/db";
+import { getListingFreshnessInterval } from "@/lib/config/listing-freshness";
 
 export async function POST(
   _request: Request,
@@ -28,7 +29,7 @@ export async function POST(
   if (listing.rows[0].status !== "PUBLISHED") {
     return NextResponse.json({ error: "Only published listings can be reconfirmed" }, { status: 409 });
   }
-  const interval = listing.rows[0].kind === "service" ? "30 days" : "7 days";
+  const interval = getListingFreshnessInterval(listing.rows[0].kind);
   await pool.query(
     `update listings set status='PUBLISHED',withdrawn_at=null,confirmed_at=now(),
       expires_at=now()+$2::interval,updated_at=now() where id=$1`,

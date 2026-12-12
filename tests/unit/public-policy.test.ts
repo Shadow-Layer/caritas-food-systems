@@ -5,6 +5,7 @@ import {
   publicListingProjection,
   type ListingVisibilityRecord,
 } from "../../lib/policy/listingVisibility";
+import { getListingFreshnessDays, getListingFreshnessInterval } from "../../lib/config/listing-freshness";
 
 const listing: ListingVisibilityRecord = {
   id: "listing-1",
@@ -45,4 +46,22 @@ test("public projection omits private phone fields", () => {
   assert.equal("sms" in projected, false);
   assert.equal("whatsapp" in projected, false);
   assert.equal(projected.wardLabel, "Ward 1");
+});
+
+test("freshness defaults and intervals are configurable by listing kind", () => {
+  assert.equal(getListingFreshnessDays("goods", {}), 7);
+  assert.equal(getListingFreshnessDays("service", {}), 30);
+  assert.equal(getListingFreshnessInterval("goods", { GOODS_FRESHNESS_DAYS: "12" }), "12 days");
+  assert.equal(getListingFreshnessInterval("service", { SERVICE_FRESHNESS_DAYS: "45" }), "45 days");
+});
+
+test("freshness rejects invalid environment values", () => {
+  assert.throws(
+    () => getListingFreshnessDays("goods", { GOODS_FRESHNESS_DAYS: "0" }),
+    /GOODS_FRESHNESS_DAYS/,
+  );
+  assert.throws(
+    () => getListingFreshnessDays("service", { SERVICE_FRESHNESS_DAYS: "30.5" }),
+    /SERVICE_FRESHNESS_DAYS/,
+  );
 });

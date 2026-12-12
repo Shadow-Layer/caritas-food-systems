@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { canModerateListing, type ApplicationRole } from "@/lib/policy/roles";
+import { getListingFreshnessInterval } from "@/lib/config/listing-freshness";
 
 export async function POST(
   request: Request,
@@ -54,14 +55,14 @@ export async function POST(
     let expiresAt: string | null = null;
     if (action === "approve") {
       status = "PUBLISHED";
-      expiresAt = kind === "service" ? "30 days" : "7 days";
+      expiresAt = getListingFreshnessInterval(kind === "service" ? "service" : "goods");
     } else if (action === "reject") {
       status = "PENDING_CORRECTION";
     } else if (action === "withdraw") {
       status = "REMOVED";
     } else {
       status = "PUBLISHED";
-      expiresAt = kind === "service" ? "30 days" : "7 days";
+      expiresAt = getListingFreshnessInterval(kind === "service" ? "service" : "goods");
     }
     if (expiresAt) {
       await client.query(
