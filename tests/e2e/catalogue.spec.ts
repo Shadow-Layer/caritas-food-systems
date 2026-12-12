@@ -648,6 +648,14 @@ test("support can withdraw authority or close an assisted enquiry", async ({ bro
   const database = new Pool({ connectionString: process.env.DATABASE_URL });
   const enquiryIds: string[] = [];
   const ineligibleListingId = `synthetic-ineligible-${randomUUID()}`;
+  const ownerlessProviderId = `synthetic-ownerless-provider-${randomUUID()}`;
+  const ownerlessListingId = `synthetic-ownerless-listing-${randomUUID()}`;
+  const deactivatedUserId = `synthetic-deactivated-user-${randomUUID()}`;
+  const deactivatedProviderId = `synthetic-deactivated-provider-${randomUUID()}`;
+  const deactivatedListingId = `synthetic-deactivated-listing-${randomUUID()}`;
+  const targetListingIds = [ineligibleListingId, ownerlessListingId, deactivatedListingId];
+  const targetProviderIds = [ownerlessProviderId, deactivatedProviderId];
+  const targetUserIds = [deactivatedUserId];
   try {
     await support.goto("/auth/login");
     await support.getByLabel("Email").fill("support@example.test");
@@ -661,8 +669,40 @@ test("support can withdraw authority or close an assisted enquiry", async ({ bro
        from listings where id='goat-1'`,
       [ineligibleListingId],
     );
+    const seedListing = await database.query(
+      "select ward_id from listings where id='goat-1'",
+    );
+    const wardId = seedListing.rows[0].ward_id as string;
+    await database.query(
+      `insert into users(id,email,password_hash,name,role,deactivated_at)
+       values($1,$2,'synthetic-test-hash','Synthetic deactivated user','provider',now())`,
+      [deactivatedUserId, `${deactivatedUserId}@example.test`],
+    );
+    await database.query(
+      `insert into providers(id,user_id,name,ward_id,type)
+       values($1,null,'Synthetic ownerless provider',$2,'goods'),
+             ($3,$4,'Synthetic deactivated provider',$2,'goods')`,
+      [ownerlessProviderId, wardId, deactivatedProviderId, deactivatedUserId],
+    );
+    await database.query(
+      `insert into listings(id,provider_id,ward_id,kind,category,title,status,confirmed_at,expires_at)
+       values
+         ($1,$2,$4,'goods','goats','Synthetic ownerless provider listing','PUBLISHED',now(),now()+interval '1 day'),
+         ($3,$5,$4,'goods','goats','Synthetic deactivated provider listing','PUBLISHED',now(),now()+interval '1 day')`,
+      [
+        ownerlessListingId,
+        ownerlessProviderId,
+        deactivatedListingId,
+        wardId,
+        deactivatedProviderId,
+      ],
+    );
+    await database.query(
+      "insert into listing_contacts(listing_id) values($1),($2)",
+      [ownerlessListingId, deactivatedListingId],
+    );
     const invalidAssistedTargetStatuses = await Promise.all(
-      ["", "  ", 42, "missing-listing", ineligibleListingId].map((listingId) =>
+      ["", "  ", 42, "missing-listing", ineligibleListingId, ownerlessListingId, deactivatedListingId].map((listingId) =>
         support.evaluate(async (targetId: unknown) => {
           const response = await fetch("/api/staff/assisted-enquiries", {
             method: "POST",
@@ -672,11 +712,16 @@ test("support can withdraw authority or close an assisted enquiry", async ({ bro
               authorityBasis: "Fictional test participant consent",
             }),
           });
-          return response.status;
+          return { status: response.status, body: await response.json() };
         }, listingId),
       ),
     );
-    expect(invalidAssistedTargetStatuses).toEqual([400, 400, 400, 404, 404]);
+    for (const result of invalidAssistedTargetStatuses) {
+      if (result.body.id) enquiryIds.push(result.body.id);
+    }
+    expect(invalidAssistedTargetStatuses.map((result) => result.status)).toEqual([
+      400, 400, 400, 404, 404, 404, 404,
+    ]);
 
     const opened = await support.evaluate(async () => {
       const response = await fetch("/api/staff/assisted-enquiries", {
@@ -767,7 +812,9 @@ test("support can withdraw authority or close an assisted enquiry", async ({ bro
         [enquiryIds],
       );
     }
-    await database.query("delete from listings where id=$1", [ineligibleListingId]);
+    await database.query("delete from listings where id=any($1::text[])", [targetListingIds]);
+    await database.query("delete from providers where id=any($1::text[])", [targetProviderIds]);
+    await database.query("delete from users where id=any($1::text[])", [targetUserIds]);
     await database.end();
     await supportContext.close();
   }

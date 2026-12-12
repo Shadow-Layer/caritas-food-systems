@@ -54,7 +54,7 @@ export async function POST(request: Request) {
         `select 1 from listings l
          join wards w on w.id=l.ward_id
          join providers p on p.id=l.provider_id
-         left join users u on u.id=p.user_id
+        join users u on u.id=p.user_id
          join listing_contacts c on c.listing_id=l.id
          where l.id=$1 and l.status='PUBLISHED' and l.withdrawn_at is null
            and l.expires_at > now() and p.deactivated_at is null

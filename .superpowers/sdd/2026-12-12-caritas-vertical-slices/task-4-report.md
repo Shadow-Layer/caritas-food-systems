@@ -51,3 +51,13 @@ Verification for this fix loop:
 - `npm run build` — passed.
 - `npm run test:e2e -- --list` — passed; 15 tests discovered.
 - Targeted E2E execution attempted; could not complete because PostgreSQL connections to `::1:5432` and `127.0.0.1:5432` were refused. `pg_isready` also found ports 5432 and 55432 unavailable, so route/browser assertions and DB integration remain unverified here.
+
+## Fix-loop round 2 — provider account presence
+
+The assisted-enquiry eligibility query already required an active provider row and `u.deactivated_at IS NULL`, but its `LEFT JOIN users` made a provider with `user_id = NULL` appear eligible because the missing user row also has a null deactivation value. The query now uses an inner join for both provider and user rows while retaining active-state, published, non-withdrawn, unexpired, and contact/ward eligibility checks. Missing, deactivated, and otherwise ineligible targets still share the same generic 404 response.
+
+- Added focused route assertions using synthetic published listings whose providers have either no linked user or a deactivated user; both must return 404. The fixtures are removed after the test. Existing valid and generic-ineligible target assertions remain.
+- `npm run verify` — passed (37 unit tests, lint, TypeScript).
+- `npm run build` — passed.
+- `npm run test:e2e -- --list` — passed; all 15 tests, including the updated route assertions, load.
+- Database-backed route assertions could not run because local PostgreSQL ports 5432 and 55432 are unavailable. The route test is present but needs execution in the disposable DB environment.
