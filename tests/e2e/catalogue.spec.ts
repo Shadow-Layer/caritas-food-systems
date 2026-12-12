@@ -21,6 +21,31 @@ test("public API does not expose private contact values", async ({ request }) =>
   expect(body).not.toContain("sms");
 });
 
+test("invalid WhatsApp-only route shows explicit no-route state", async ({ browser }) => {
+  const database = new Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    await database.query(
+      `update listing_contacts set phone=null,sms=null,whatsapp='phone',
+        phone_consent=false,sms_consent=false,whatsapp_consent=true,in_app_chat=false
+       where listing_id='goat-1'`,
+    );
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto("/catalogue/goat-1");
+    await expect(page.getByText("No direct route is currently available.", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "WhatsApp provider" })).toHaveCount(0);
+    await expect(page.locator('a[href^="https://wa.me/"]')).toHaveCount(0);
+    await context.close();
+  } finally {
+    await database.query(
+      `update listing_contacts set phone=null,sms=null,whatsapp=null,
+        phone_consent=false,sms_consent=false,whatsapp_consent=false,in_app_chat=true
+       where listing_id='goat-1'`,
+    );
+    await database.end();
+  }
+});
+
 test("provider workspace exposes submission fields and kind-specific controls", async ({ browser }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -78,6 +103,9 @@ test("provider listing status controls show reconfirm, rejection and withdrawal 
 
     await provider.getByRole("button", { name: "Withdraw listing" }).click();
     await expect(provider.getByText("Action completed.", { exact: true })).toBeVisible();
+    await expect(provider.getByText("REMOVED", { exact: true })).toBeVisible();
+    await expect(provider.getByRole("button", { name: "Reconfirm listing" })).toHaveCount(0);
+    await expect(provider.getByRole("button", { name: "Withdraw listing" })).toHaveCount(0);
     await provider.goto("/provider/listings/goat-1");
     await expect(provider.getByText("REMOVED", { exact: true })).toBeVisible();
     await expect(provider.getByRole("button", { name: "Reconfirm listing" })).toHaveCount(0);

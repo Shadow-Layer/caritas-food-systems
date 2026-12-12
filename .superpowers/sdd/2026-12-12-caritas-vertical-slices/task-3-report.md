@@ -55,3 +55,10 @@ Implemented the provider workspace and listing controls for goods and services, 
 - Verification evidence:
   - Contact unit suite: 33 tests passed
   - Focused Playwright status/handoff suite: 2 tests passed
+
+## Fix-loop round 2 evidence
+
+- Updated `provider-listing-controls.tsx` to maintain local `status` state. Successful reconfirm sets `PUBLISHED`; successful withdrawal sets `REMOVED` immediately, hiding reconfirm and withdraw controls without a reload.
+- Updated public listing detail rendering to normalize WhatsApp once before rendering. An invalid normalized WhatsApp value is never converted into a `wa.me` link.
+- The no-route condition now considers normalized WhatsApp availability, so an invalid WhatsApp-only channel retains the explicit “No direct route is currently available.” state.
+- Added focused Playwright assertions that withdrawal hides both controls immediately and that invalid WhatsApp-only data shows no wa.me link or WhatsApp handoff and remains in the no-route state.

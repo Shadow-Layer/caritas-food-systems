@@ -32,7 +32,6 @@ export default async function ProviderListingPage({
   if (!listing) notFound();
   return (
     <article className="card">
-      <p className="status">{listing.status}</p>
       <h1>{listing.title}</h1>
       <p>{listing.district} · {listing.ward_label}</p>
       <p><strong>Kind:</strong> {listing.kind}</p>

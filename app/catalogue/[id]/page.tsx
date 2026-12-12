@@ -10,6 +10,9 @@ export default async function ListingDetail({
   const { id } = await params;
   const listing = await getPublicListing(id);
   if (!listing) notFound();
+  const whatsappRoute = listing.whatsapp
+    ? normalizeWhatsAppNumber(listing.whatsapp)
+    : null;
   return (
     <article className="card">
       <p className="status">{listing.kind}</p>
@@ -35,11 +38,11 @@ export default async function ListingDetail({
         {listing.sms && (
           <a className="button secondary" href={`sms:${listing.sms}`}>Send SMS</a>
         )}
-        {listing.whatsapp && normalizeWhatsAppNumber(listing.whatsapp) && (
-          <a className="button secondary" href={`https://wa.me/${normalizeWhatsAppNumber(listing.whatsapp)}`}>WhatsApp provider</a>
+        {whatsappRoute && (
+          <a className="button secondary" href={`https://wa.me/${whatsappRoute}`}>WhatsApp provider</a>
         )}
       </div>
-      {!listing.in_app_chat && !listing.phone && !listing.sms && !listing.whatsapp && (
+      {!listing.in_app_chat && !listing.phone && !listing.sms && !whatsappRoute && (
         <p className="notice">No direct route is currently available.</p>
       )}
     </article>

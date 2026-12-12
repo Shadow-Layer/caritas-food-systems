@@ -19,6 +19,7 @@ type Props = {
 export default function ProviderListingControls(props: Props) {
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState(props.status);
   const [title, setTitle] = useState(props.title);
   const [description, setDescription] = useState(props.description);
 
@@ -33,7 +34,12 @@ export default function ProviderListingControls(props: Props) {
     const result = await response.json();
     setBusy(false);
     if (!response.ok) setFeedback(result.error ?? "Action failed.");
-    else setFeedback("Action completed.");
+    else {
+      if (result.status === "REMOVED" || result.status === "PUBLISHED") {
+        setStatus(result.status);
+      }
+      setFeedback("Action completed.");
+    }
   }
 
   async function saveDetails(event: React.FormEvent<HTMLFormElement>) {
@@ -51,6 +57,7 @@ export default function ProviderListingControls(props: Props) {
 
   return (
     <div>
+      <p className="status">{status}</p>
       <form className="filters" onSubmit={saveDetails}>
         <label>Title<input value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={160} /></label>
         <label>Description<textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={4000} /></label>
@@ -62,10 +69,10 @@ export default function ProviderListingControls(props: Props) {
       <ContactControl channel="sms" label="SMS number" initialValue={props.sms} initialConsent={props.smsConsent} onSave={saveContact} busy={busy} />
       <ContactControl channel="whatsapp" label="WhatsApp number" initialValue={props.whatsapp} initialConsent={props.whatsappConsent} onSave={saveContact} busy={busy} />
       <div className="actions">
-        {props.status === "PUBLISHED" && (
+        {status === "PUBLISHED" && (
           <button type="button" disabled={busy} onClick={() => request(`/api/provider/listings/${props.id}/reconfirm`)}>Reconfirm listing</button>
         )}
-        {props.status !== "REMOVED" && (
+        {status !== "REMOVED" && (
           <button className="secondary" type="button" disabled={busy} onClick={() => request(`/api/provider/listings/${props.id}/withdraw`)}>Withdraw listing</button>
         )}
       </div>
