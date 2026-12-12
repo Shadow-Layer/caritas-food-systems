@@ -24,7 +24,8 @@
     "next-auth": "^4.24.13",
     "pg": "^8.16.3",
     "react": "^18",
-    "react-dom": "^18"
+    "react-dom": "^18",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",
