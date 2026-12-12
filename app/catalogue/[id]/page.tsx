@@ -4,9 +4,10 @@ import { notFound } from "next/navigation";
 export default async function ListingDetail({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
-  const listing = await getPublicListing(params.id);
+  const { id } = await params;
+  const listing = await getPublicListing(id);
   if (!listing) notFound();
   return (
     <article className="card">

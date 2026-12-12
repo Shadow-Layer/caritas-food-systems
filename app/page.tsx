@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function HomePage() {
   return (
     <section className="hero">
@@ -5,8 +7,8 @@ export default function HomePage() {
       <h1>Find agricultural goods and services in Rushinga and Mbire.</h1>
       <p>Browse a text-first, ward-first catalogue. No map or Digital Hub is required.</p>
       <div className="actions">
-        <a className="button" href="/catalogue">Browse the catalogue</a>
-        <a className="button secondary" href="/auth/login">Sign in to contribute</a>
+        <Link className="button" href="/catalogue">Browse the catalogue</Link>
+        <Link className="button secondary" href="/auth/login">Sign in to contribute</Link>
       </div>
       <p className="notice"><strong>Fictional data:</strong> ward names and provider records are fixtures, not verified coverage.</p>
     </section>

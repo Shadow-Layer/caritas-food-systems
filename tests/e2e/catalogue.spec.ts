@@ -1,7 +1,11 @@
 import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
 
 test("guest can browse the mobile catalogue without a map", async ({ page }) => {
-  await page.goto("/catalogue");
+  const response = await page.goto("/catalogue");
+  expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(response?.headers()["x-frame-options"]).toBe("DENY");
   await expect(page.getByRole("heading", { name: "Catalogue" })).toBeVisible();
   await expect(page.getByText("Fictional goat offer")).toBeVisible();
   await expect(page.getByText("Fictional livestock service")).toBeVisible();
@@ -15,6 +19,421 @@ test("public API does not expose private contact values", async ({ request }) =>
   expect(body).not.toContain("phone");
   expect(body).not.toContain("whatsapp");
   expect(body).not.toContain("sms");
+});
+
+test("provider listing submission preserves goods price and quantity fields", async ({ browser }) => {
+  const providerContext = await browser.newContext();
+  const provider = await providerContext.newPage();
+  await provider.goto("/auth/login");
+  await provider.getByLabel("Email").fill("provider@example.test");
+  await provider.getByLabel("Password").fill("fixture-only-password");
+  await provider.getByRole("button", { name: "Sign in" }).click();
+  await provider.waitForURL(/\/(|inbox)$/);
+
+  const invalidSubmission = await provider.evaluate(async () => {
+    const response = await fetch("/api/provider/listings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "goods",
+        category: "goats",
+        title: "Incomplete synthetic offer",
+        wardId: "synthetic-rushinga-1",
+      }),
+    });
+    return response.status;
+  });
+  expect(invalidSubmission).toBe(400);
+
+  const impossibleDate = await provider.evaluate(async () => {
+    const response = await fetch("/api/provider/listings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "goods",
+        category: "goats",
+        title: "Invalid dated synthetic offer",
+        wardId: "synthetic-rushinga-1",
+        quantity: 1,
+        unit: "goat",
+        askingPrice: 1,
+        currency: "USD",
+        askingPriceDate: "2026-02-31",
+      }),
+    });
+    return response.status;
+  });
+  expect(impossibleDate).toBe(400);
+
+  const submission = await provider.evaluate(async () => {
+    const response = await fetch("/api/provider/listings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "goods",
+        category: "goats",
+        title: `Submitted offer ${crypto.randomUUID()}`,
+        description: "Synthetic listing field regression",
+        wardId: "synthetic-rushinga-1",
+        quantity: 3,
+        unit: "goats",
+        askingPrice: 125,
+        currency: "USD",
+        askingPriceDate: "2026-12-12",
+      }),
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  expect(submission.status).toBe(201);
+
+  const staffContext = await browser.newContext();
+  const staff = await staffContext.newPage();
+  await staff.goto("/auth/login");
+  await staff.getByLabel("Email").fill("staff@example.test");
+  await staff.getByLabel("Password").fill("fixture-only-password");
+  await staff.getByRole("button", { name: "Sign in" }).click();
+  await staff.waitForURL(/\/(|inbox)$/);
+  const approval = await staff.evaluate(async (id: string) => {
+    const response = await fetch(`/api/staff/listings/${id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "approve", reason: "Synthetic regression" }),
+    });
+    return response.status;
+  }, submission.body.id);
+  expect(approval).toBe(200);
+
+  const publicListing = await staff.evaluate(async (id: string) => {
+    const response = await fetch(`/api/listings/${id}`);
+    return response.json();
+  }, submission.body.id);
+  expect(publicListing.listing.quantity).toBe("3");
+  expect(publicListing.listing.unit).toBe("goats");
+  expect(Number(publicListing.listing.asking_price)).toBe(125);
+  expect(publicListing.listing.currency).toBe("USD");
+  expect(publicListing.listing.asking_price_date).toBe("2026-12-12");
+
+  const serviceSubmission = await provider.evaluate(async () => {
+    const response = await fetch("/api/provider/listings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "service",
+        category: "livestock_services",
+        title: `Submitted service ${crypto.randomUUID()}`,
+        description: "Synthetic service coverage",
+        wardId: "synthetic-rushinga-1",
+        serviceArea: "Rushinga and Mbire (synthetic)",
+        availability: "Weekdays (synthetic)",
+      }),
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  expect(serviceSubmission.status).toBe(201);
+  const serviceApproval = await staff.evaluate(async (id: string) => {
+    const response = await fetch(`/api/staff/listings/${id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "approve", reason: "Synthetic service review" }),
+    });
+    return response.status;
+  }, serviceSubmission.body.id);
+  expect(serviceApproval).toBe(200);
+  const publicService = await staff.evaluate(async (id: string) => {
+    const response = await fetch(`/api/listings/${id}`);
+    return response.json();
+  }, serviceSubmission.body.id);
+  expect(publicService.listing.kind).toBe("service");
+  expect(publicService.listing.quantity).toBeNull();
+  expect(publicService.listing.service_area).toBe("Rushinga and Mbire (synthetic)");
+  expect(publicService.listing.availability).toBe("Weekdays (synthetic)");
+  expect(new Date(publicService.listing.expires_at).getTime() - Date.now()).toBeGreaterThan(29 * 24 * 60 * 60 * 1000);
+
+  const invalidEdit = await provider.evaluate(async (id: string) => {
+    const response = await fetch(`/api/provider/listings/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ quantity: -2 }),
+    });
+    return response.status;
+  }, submission.body.id);
+  expect(invalidEdit).toBe(400);
+
+  const correction = await provider.evaluate(async (id: string) => {
+    const response = await fetch(`/api/provider/listings/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Corrected synthetic offer title" }),
+    });
+    return { status: response.status, body: await response.json() };
+  }, submission.body.id);
+  expect(correction.status).toBe(200);
+  expect(correction.body.status).toBe("PENDING_CORRECTION");
+  const hiddenCorrection = await staff.evaluate(async (id: string) => {
+    const response = await fetch(`/api/listings/${id}`);
+    return response.status;
+  }, submission.body.id);
+  expect(hiddenCorrection).toBe(404);
+
+  await providerContext.close();
+  await staffContext.close();
+});
+
+test("buyer can retry a request after its prior request expires", async ({ browser }) => {
+  const buyerContext = await browser.newContext();
+  const buyer = await buyerContext.newPage();
+  await buyer.goto("/auth/login");
+  await buyer.getByLabel("Email").fill("buyer@example.test");
+  await buyer.getByLabel("Password").fill("fixture-only-password");
+  await buyer.getByRole("button", { name: "Sign in" }).click();
+  await buyer.waitForURL(/\/(|inbox)$/);
+
+  const database = new Pool({ connectionString: process.env.DATABASE_URL });
+  const requestIds: string[] = [];
+  try {
+    const first = await buyer.evaluate(async () => {
+      const response = await fetch("/api/chat/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ listingId: "service-1" }),
+      });
+      return { status: response.status, body: await response.json() };
+    });
+    expect(first.status).toBe(200);
+    requestIds.push(first.body.id);
+    await database.query(
+      "update chat_requests set expires_at=now()-interval '1 second' where id=$1",
+      [first.body.id],
+    );
+
+    const retry = await buyer.evaluate(async () => {
+      const response = await fetch("/api/chat/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ listingId: "service-1" }),
+      });
+      return { status: response.status, body: await response.json() };
+    });
+    expect(retry.status).toBe(200);
+    requestIds.push(retry.body.id);
+    const previous = await database.query(
+      "select status from chat_requests where id=$1",
+      [first.body.id],
+    );
+    expect(previous.rows[0].status).toBe("EXPIRED");
+  } finally {
+    await database.query("delete from chat_requests where id=any($1::text[])", [requestIds]);
+    await database.end();
+    await buyerContext.close();
+  }
+});
+
+test("support can withdraw authority or close an assisted enquiry", async ({ browser }) => {
+  const supportContext = await browser.newContext();
+  const support = await supportContext.newPage();
+  await support.goto("/auth/login");
+  await support.getByLabel("Email").fill("support@example.test");
+  await support.getByLabel("Password").fill("fixture-only-password");
+  await support.getByRole("button", { name: "Sign in" }).click();
+  await support.waitForURL(/\/(|inbox)$/);
+
+  const opened = await support.evaluate(async () => {
+    const response = await fetch("/api/staff/assisted-enquiries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        listingId: "goat-1",
+        subject: "Synthetic assisted enquiry",
+        authorityBasis: "Fictional test participant consent",
+      }),
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  expect(opened.status).toBe(200);
+  expect(opened.body.id).toBeTruthy();
+
+  const withdrawn = await support.evaluate(async (id: string) => {
+    const response = await fetch(`/api/staff/assisted-enquiries/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "withdraw" }),
+    });
+    return { status: response.status, body: await response.json() };
+  }, opened.body.id);
+  expect(withdrawn.status).toBe(200);
+  expect(withdrawn.body.status).toBe("WITHDRAWN");
+
+  const closedCase = await support.evaluate(async () => {
+    const response = await fetch("/api/staff/assisted-enquiries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        listingId: "goat-1",
+        subject: "Synthetic case to close",
+        authorityBasis: "Fictional test participant consent",
+      }),
+    });
+    return response.json();
+  });
+  const closed = await support.evaluate(async (id: string) => {
+    const response = await fetch(`/api/staff/assisted-enquiries/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "close", outcome: "Contact attempt recorded" }),
+    });
+    return { status: response.status, body: await response.json() };
+  }, closedCase.id);
+  expect(closed.status).toBe(200);
+  expect(closed.body.status).toBe("CLOSED");
+
+  await supportContext.close();
+});
+
+test("reviews, private reports and forum moderation stay on separate surfaces", async ({ browser, request }) => {
+  const marker = randomUUID();
+  const reviewBody = `Synthetic review ${marker}`;
+  const reportBody = `Synthetic private report ${marker}`;
+  const forumTitle = `Synthetic forum topic ${marker}`;
+  const database = new Pool({ connectionString: process.env.DATABASE_URL });
+  let reviewId: string | undefined;
+  let reportId: string | undefined;
+  let forumId: string | undefined;
+  const buyerContext = await browser.newContext();
+  try {
+    for (const [path, body] of [
+      ["/api/reviews", { providerId: "provider-1", body: reviewBody, rating: 5 }],
+      ["/api/reports", { body: reportBody, listingId: "goat-1" }],
+      ["/api/forum/posts", { title: forumTitle, body: "Synthetic discussion" }],
+    ] as const) {
+      const response = await request.post(path, { data: body });
+      expect(response.status()).toBe(401);
+    }
+
+    const buyer = await buyerContext.newPage();
+    await buyer.goto("/auth/login");
+    await buyer.getByLabel("Email").fill("buyer@example.test");
+    await buyer.getByLabel("Password").fill("fixture-only-password");
+    await buyer.getByRole("button", { name: "Sign in" }).click();
+    await buyer.waitForURL(/\/(|inbox)$/);
+    const firstReview = await buyer.evaluate(async (body: string) => {
+      const response = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ providerId: "provider-1", body, rating: 4 }),
+      });
+      return { status: response.status, result: await response.json() };
+    }, reviewBody);
+    expect(firstReview.status).toBe(200);
+    const updatedReview = await buyer.evaluate(async (body: string) => {
+      const response = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ providerId: "provider-1", body, rating: 5 }),
+      });
+      return { status: response.status, result: await response.json() };
+    }, `${reviewBody} edited`);
+    expect(updatedReview.result.status).toBe("UPDATED");
+    const savedReview = await database.query(
+      "select id,body,count(*) over() as total from reviews where provider_id='provider-1' and reviewer_id='buyer-1'",
+    );
+    if (!savedReview.rows[0]) throw new Error("Synthetic review was not persisted");
+    const savedReviewId: string = savedReview.rows[0].id;
+    reviewId = savedReviewId;
+    expect(savedReview.rows[0].total).toBe("1");
+    expect(savedReview.rows[0].body).toBe(`${reviewBody} edited`);
+
+    const providerContext = await browser.newContext();
+    const provider = await providerContext.newPage();
+    await provider.goto("/auth/login");
+    await provider.getByLabel("Email").fill("provider@example.test");
+    await provider.getByLabel("Password").fill("fixture-only-password");
+    await provider.getByRole("button", { name: "Sign in" }).click();
+    await provider.waitForURL(/\/(|inbox)$/);
+    const reply = await provider.evaluate(async (id: string) => {
+      const response = await fetch(`/api/reviews/${id}/reply`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: "Synthetic provider reply" }),
+      });
+      return response.status;
+    }, savedReviewId);
+    expect(reply).toBe(200);
+    await providerContext.close();
+
+    const report = await buyer.evaluate(async (body: string) => {
+      const response = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body, listingId: "goat-1" }),
+      });
+      return { status: response.status, result: await response.json() };
+    }, reportBody);
+    expect(report.status).toBe(200);
+    const savedReport = await database.query(
+      "select id from private_reports where reporter_id='buyer-1' and body=$1",
+      [reportBody],
+    );
+    if (!savedReport.rows[0]) throw new Error("Synthetic report was not persisted");
+    const savedReportId: string = savedReport.rows[0].id;
+    reportId = savedReportId;
+    const anonymousForumResponse = await request.get("/api/forum/posts");
+    expect(await anonymousForumResponse.text()).not.toContain(reportBody);
+
+    const post = await buyer.evaluate(async (title: string) => {
+      const response = await fetch("/api/forum/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, body: "Synthetic discussion, not inventory" }),
+      });
+      return response.status;
+    }, forumTitle);
+    expect(post).toBe(200);
+    const savedPost = await database.query(
+      "select id from forum_posts where author_id='buyer-1' and title=$1",
+      [forumTitle],
+    );
+    if (!savedPost.rows[0]) throw new Error("Synthetic forum post was not persisted");
+    const savedForumId: string = savedPost.rows[0].id;
+    forumId = savedForumId;
+    const publicPosts = await request.get("/api/forum/posts");
+    expect(await publicPosts.text()).toContain(forumTitle);
+
+    const moderatorContext = await browser.newContext();
+    const moderator = await moderatorContext.newPage();
+    await moderator.goto("/auth/login");
+    await moderator.getByLabel("Email").fill("staff@example.test");
+    await moderator.getByLabel("Password").fill("fixture-only-password");
+    await moderator.getByRole("button", { name: "Sign in" }).click();
+    await moderator.waitForURL(/\/(|inbox)$/, { timeout: 10_000 });
+    const triage = await moderator.evaluate(async (id: string) => {
+      const response = await fetch("/api/staff/reports", { method: "GET" });
+      const body = await response.json();
+      return { status: response.status, contains: body.reports.some((report: { id: string }) => report.id === id) };
+    }, savedReportId);
+    expect(triage.status).toBe(200);
+    expect(triage.contains).toBe(true);
+    const hidden = await moderator.evaluate(async (id: string) => {
+      const response = await fetch(`/api/staff/forum/${id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "HIDDEN" }),
+      });
+      return response.status;
+    }, savedForumId);
+    expect(hidden).toBe(200);
+    await moderator.goto("/forum");
+    await expect(moderator.getByText(forumTitle)).toHaveCount(0);
+    await moderatorContext.close();
+  } finally {
+    if (reportId) {
+      await database.query("delete from report_events where report_id=$1", [reportId]);
+      await database.query("delete from private_reports where id=$1", [reportId]);
+    }
+    if (forumId) await database.query("delete from forum_posts where id=$1", [forumId]);
+    if (reviewId) await database.query("delete from reviews where id=$1", [reviewId]);
+    await buyerContext.close();
+    await database.end();
+  }
 });
 
 test("buyer request and provider acceptance create a participant conversation", async ({ browser }) => {
@@ -36,22 +455,165 @@ test("buyer request and provider acceptance create a participant conversation", 
   });
   expect(requestResponse.status).toBe(200);
   expect(requestResponse.body.status).toBe("PENDING");
+  const database = new Pool({ connectionString: process.env.DATABASE_URL });
+  const beforeAcceptance = await database.query(
+    "select count(*) from conversations where request_id=$1",
+    [requestResponse.body.id],
+  );
+  expect(beforeAcceptance.rows[0].count).toBe("0");
 
   const providerContext = await browser.newContext({ viewport: { width: 360, height: 800 } });
   const provider = await providerContext.newPage();
+  const secondProviderContext = await browser.newContext();
+  const secondProvider = await secondProviderContext.newPage();
+  await secondProvider.goto("/auth/login");
+  await secondProvider.getByLabel("Email").fill("provider-two@example.test");
+  await secondProvider.getByLabel("Password").fill("fixture-only-password");
+  await secondProvider.getByRole("button", { name: "Sign in" }).click();
+  await secondProvider.waitForURL(/\/(|inbox)$/);
+  const wrongProvider = await secondProvider.evaluate(async (id: string) => {
+    const response = await fetch(`/api/chat/requests/${id}/accept`, { method: "POST" });
+    return response.status;
+  }, requestResponse.body.id);
+  expect(wrongProvider).toBe(403);
+  await secondProviderContext.close();
+
   await provider.goto("/auth/login");
   await provider.getByLabel("Email").fill("provider@example.test");
   await provider.getByLabel("Password").fill("fixture-only-password");
   await provider.getByRole("button", { name: "Sign in" }).click();
   await provider.waitForURL(/\/(|inbox)$/);
 
-  const acceptResponse = await provider.evaluate(async (id: string) => {
-    const response = await fetch(`/api/chat/requests/${id}/accept`, { method: "POST" });
-    return { status: response.status, body: await response.json() };
+  const acceptResponses = await provider.evaluate(async (id: string) => {
+    return Promise.all([1, 2].map(async () => {
+      const response = await fetch(`/api/chat/requests/${id}/accept`, { method: "POST" });
+      return { status: response.status, body: await response.json() };
+    }));
   }, requestResponse.body.id);
-  expect(acceptResponse.status).toBe(200);
-  expect(acceptResponse.body.status).toBe("ACCEPTED");
+  expect(acceptResponses.filter((response) => response.status === 200)).toHaveLength(1);
+  expect(acceptResponses.filter((response) => response.status === 409)).toHaveLength(1);
 
+  const conversation = await database.query(
+    "select id from conversations where request_id=$1",
+    [requestResponse.body.id],
+  );
+  expect(conversation.rows).toHaveLength(1);
+  const supportContext = await browser.newContext();
+  const support = await supportContext.newPage();
+  await support.goto("/auth/login");
+  await support.getByLabel("Email").fill("support@example.test");
+  await support.getByLabel("Password").fill("fixture-only-password");
+  await support.getByRole("button", { name: "Sign in" }).click();
+  await support.waitForURL(/\/(|inbox)$/);
+  const nonparticipant = await support.evaluate(async (id: string) => {
+    const response = await fetch(`/api/chat/conversations/${id}/messages`);
+    return response.status;
+  }, conversation.rows[0].id);
+  expect(nonparticipant).toBe(403);
+
+  await database.query("update users set deactivated_at=now() where id='buyer-1'");
+  const deactivatedRead = await buyer.evaluate(async (id: string) => {
+    const response = await fetch(`/api/chat/conversations/${id}/messages`);
+    return response.status;
+  }, conversation.rows[0].id);
+  expect(deactivatedRead).toBe(403);
+  const deactivatedSend = await buyer.evaluate(async (id: string) => {
+    const response = await fetch(`/api/chat/conversations/${id}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body: "Should not be accepted" }),
+    });
+    return response.status;
+  }, conversation.rows[0].id);
+  expect(deactivatedSend).toBe(403);
+  await database.query("update users set deactivated_at=null where id='buyer-1'");
+
+  await database.query("update providers set deactivated_at=now() where id='provider-2'");
+  const inactiveProviderRequest = await buyer.evaluate(async () => {
+    const response = await fetch("/api/chat/requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ listingId: "service-1" }),
+    });
+    return response.status;
+  });
+  expect(inactiveProviderRequest).toBe(409);
+  await database.query("update providers set deactivated_at=null where id='provider-2'");
+
+  await database.query("delete from conversations where request_id=$1", [requestResponse.body.id]);
+  await database.query("delete from chat_requests where id=$1", [requestResponse.body.id]);
+  await database.end();
+  await supportContext.close();
   await buyerContext.close();
   await providerContext.close();
+});
+
+test("deactivated providers cannot decline a pending chat request", async ({ browser }) => {
+  const buyerContext = await browser.newContext({ viewport: { width: 360, height: 800 } });
+  const providerContext = await browser.newContext({ viewport: { width: 360, height: 800 } });
+  const buyer = await buyerContext.newPage();
+  const provider = await providerContext.newPage();
+  const database = new Pool({ connectionString: process.env.DATABASE_URL });
+  let requestId: string | undefined;
+
+  try {
+    await buyer.goto("/auth/login");
+    await buyer.getByLabel("Email").fill("buyer@example.test");
+    await buyer.getByLabel("Password").fill("fixture-only-password");
+    await buyer.getByRole("button", { name: "Sign in" }).click();
+    await buyer.waitForURL(/\/(|inbox)$/);
+
+    await provider.goto("/auth/login");
+    await provider.getByLabel("Email").fill("provider@example.test");
+    await provider.getByLabel("Password").fill("fixture-only-password");
+    await provider.getByRole("button", { name: "Sign in" }).click();
+    await provider.waitForURL(/\/(|inbox)$/);
+
+    const request = await buyer.evaluate(async () => {
+      const response = await fetch("/api/chat/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ listingId: "goat-1" }),
+      });
+      return { status: response.status, body: await response.json() };
+    });
+    expect(request.status).toBe(200);
+    if (typeof request.body.id !== "string") throw new Error("Chat request ID was not returned");
+    const createdRequestId = request.body.id;
+    requestId = createdRequestId;
+
+    await database.query("update providers set deactivated_at=now() where id='provider-1'");
+    const deactivatedProvider = await provider.evaluate(async (id: string) => {
+      const response = await fetch(`/api/chat/requests/${id}/decline`, { method: "POST" });
+      return response.status;
+    }, createdRequestId);
+    expect(deactivatedProvider).toBe(403);
+    await database.query("update providers set deactivated_at=null where id='provider-1'");
+
+    await database.query("update users set deactivated_at=now() where id='provider-1'");
+    const deactivatedAccount = await provider.evaluate(async (id: string) => {
+      const response = await fetch(`/api/chat/requests/${id}/decline`, { method: "POST" });
+      return response.status;
+    }, createdRequestId);
+    expect(deactivatedAccount).toBe(403);
+    const requestWhileDeactivated = await database.query(
+      "select status from chat_requests where id=$1",
+      [requestId],
+    );
+    expect(requestWhileDeactivated.rows[0].status).toBe("PENDING");
+    await database.query("update users set deactivated_at=null where id='provider-1'");
+
+    const activeProvider = await provider.evaluate(async (id: string) => {
+      const response = await fetch(`/api/chat/requests/${id}/decline`, { method: "POST" });
+      return response.status;
+    }, createdRequestId);
+    expect(activeProvider).toBe(200);
+  } finally {
+    await database.query("update users set deactivated_at=null where id='provider-1'");
+    await database.query("update providers set deactivated_at=null where id='provider-1'");
+    if (requestId) await database.query("delete from chat_requests where id=$1", [requestId]);
+    await database.end();
+    await buyerContext.close();
+    await providerContext.close();
+  }
 });

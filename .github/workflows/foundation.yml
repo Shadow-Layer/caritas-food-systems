@@ -45,10 +45,11 @@ jobs:
           DATABASE_URL: postgresql://caritas:caritas@127.0.0.1:5432/caritas
       - run: npx playwright install --with-deps chromium
       - name: Run browser journeys
+        env:
+          NEXTAUTH_SECRET: local-ci-runtime-secret-not-for-production
+          NEXTAUTH_URL: http://127.0.0.1:3000
+          DATABASE_URL: postgresql://caritas:caritas@127.0.0.1:5432/caritas
         run: |
-          NEXTAUTH_SECRET=local-ci-runtime-secret-not-for-production \
-          NEXTAUTH_URL=http://127.0.0.1:3000 \
-          DATABASE_URL=postgresql://caritas:caritas@127.0.0.1:5432/caritas \
           npm run start &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/ >/dev/null && break; sleep 1; done
           npm run test:e2e

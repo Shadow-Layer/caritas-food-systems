@@ -1,9 +1,9 @@
 # Caritas Digital Food Systems Platform
 
-A proposed, Caritas-led website for Rushinga District, Zimbabwe, where people can discover agricultural goods and services, find providers by ward, and take part in moderated reviews and community discussions. One website, one catalogue, one account system, one moderation workspace.
+An independently developed website for potential Caritas acquisition or handover, for Rushinga and Mbire districts, Zimbabwe, where people can discover agricultural goods and services, find providers by ward, and take part in moderated reviews and community discussions. One website, one catalogue, one account system, one moderation workspace.
 
 > **Status: repository foundation — proposal for review, not a live service.**
-> No application is implemented, no institutional approval, procurement, budget or launch exists, and no pilot wards, categories, staff or partners are confirmed. Every sample record, map shape and statistic associated with this project must be clearly labelled as illustrative unless verified.
+> No application is implemented, no institutional approval, procurement, budget or launch exists, and ward data, actual coverage, additional categories, staff and partners are not yet verified. The pilot scope is all wards in both districts. Every sample record, map shape and statistic associated with this project must be clearly labelled as illustrative unless verified.
 
 | | |
 |---|---|
@@ -15,7 +15,7 @@ A proposed, Caritas-led website for Rushinga District, Zimbabwe, where people ca
 
 ## What this project is
 
-- **One general marketplace.** Goods and service providers share the same website, search, profiles and publication rules, with different listing details per type. Generality is a reusable model, not a multi-sector launch: Rushinga agriculture comes first.
+- **One general marketplace.** Goods and service providers share the same website, search, profiles and publication rules, with different listing details per type. Generality is a reusable model, not a multi-sector launch: Rushinga and Mbire agriculture come first.
 - **Ward-first discovery.** Search and ward filters are the primary experience; the map is optional and must not be required to find anything. Missing coverage is shown as unknown, not zero.
 - **Reviewed, time-sensitive listings.** Staff check submissions before publication; buyers see when a listing was last confirmed; outdated offers expire unless reconfirmed. Expired, pending and withdrawn records appear nowhere in public search, maps or counts.
 - **Consent-based contact.** Private contact details are stored separately from permission to publish them. Buyers reach a provider through a consented direct route or an assisted enquiry. Withdrawing consent removes public contact details everywhere.
@@ -29,7 +29,7 @@ This project evaluated reusing the [Student Housing Archive (SHA)](docs/adr/0002
 
 ## Why this approach
 
-Rushinga's agricultural information is fragmented: buyers cannot tell what is currently available or where, sellers have limited reach beyond their networks, and existing national channels do not demonstrate maintained ward-level local stock. A district website can only add value if its information is **current, locally verified and trustworthy** — so the operating model (verification, expiry, corrections, named stewards) is treated as the product, not an afterthought. The feasibility assessment classified the pilot as *feasible subject to conditions*; the conditions — ownership, participation, data permissions, stewardship and affordable operations — are prerequisites, not assumptions.
+The two districts’ agricultural information is fragmented: buyers cannot tell what is currently available or where, sellers have limited reach beyond their networks, and existing national channels do not demonstrate maintained ward-level local stock. A district website can only add value if its information is **current, locally verified and trustworthy** — so the operating model (verification, expiry, corrections, named stewards) is treated as the product, not an afterthought. The feasibility assessment classified the pilot as *feasible subject to conditions*; the conditions — ownership, participation, data permissions, stewardship and affordable operations — are prerequisites, not assumptions.
 
 ## Repository layout
 
@@ -62,7 +62,7 @@ No dependencies, build or database are required yet. Verify the foundation and r
 bash scripts/check-foundation.sh   # verifies documented structure
 ```
 
-Once the stack is chosen (ADR 0001), this section gains local setup, environment variables from `.env.example`, database migration and fictional-seed commands, and test commands. Real personal data never enters the repository, seeds or CI.
+The [one implementation prompt](docs/implementation-governance/AGENT-IMPLEMENTATION-PROMPT.md) directs the agent to clone the pinned SHA reference separately, adapt it with PostgreSQL and add clean local startup, migrations, synthetic seeds and tests. Real personal data never enters the repository, seeds or CI.
 
 ## Definition of done for the first build milestone
 
@@ -76,13 +76,11 @@ With synthetic records only, a staged demonstration must show:
 
 ## Publishing to GitHub
 
-The remote repository is created manually when the connected GitHub integration cannot create it. Create an empty repository (no README, licence or `.gitignore`) at `https://github.com/new`, then:
+Local development comes first. The owner will verify and publish to `Shadow-Layer/caritas-food-systems` later. Do not automatically push or overwrite remote work.
 
-```bash
-bash scripts/push-to-github.sh Shadow-Layer caritas-food-systems
-```
+## Implementation governance
 
-The script refuses to run with uncommitted changes and will not overwrite an existing remote.
+All developers and agents should read the [implementation governance folder](docs/implementation-governance/README.md), including the plan and evidence-based tracker, before starting work. These working documents do not themselves grant project or release authority.
 
 ## Contributing
 

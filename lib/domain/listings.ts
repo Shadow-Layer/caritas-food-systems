@@ -30,7 +30,12 @@ function iso(value: unknown): string | null {
 }
 
 function dateOnly(value: unknown): string | null {
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (value instanceof Date) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, "0");
+    const day = String(value.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
   return typeof value === "string" ? value.slice(0, 10) : null;
 }
 
@@ -54,6 +59,8 @@ export async function searchPublicListings(filters: {
     "l.status = 'PUBLISHED'",
     "l.withdrawn_at is null",
     "l.expires_at > now()",
+    "p.deactivated_at is null",
+    "u.deactivated_at is null",
   ];
   if (filters.q) {
     values.push(`%${filters.q}%`);
@@ -76,6 +83,7 @@ export async function searchPublicListings(filters: {
      from listings l
      join wards w on w.id=l.ward_id
      join providers p on p.id=l.provider_id
+     left join users u on u.id=p.user_id
      join listing_contacts c on c.listing_id=l.id
      where ${clauses.join(" and ")}
      order by l.confirmed_at desc nulls last,l.created_at desc`,
@@ -102,8 +110,9 @@ export async function getPublicListing(id: string) {
      from listings l
      join wards w on w.id=l.ward_id
      join providers p on p.id=l.provider_id
+     left join users u on u.id=p.user_id
      join listing_contacts c on c.listing_id=l.id
-     where l.id=$1`,
+     where l.id=$1 and p.deactivated_at is null and u.deactivated_at is null`,
     [id],
   );
   const row = result.rows[0];

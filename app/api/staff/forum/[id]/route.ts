@@ -5,8 +5,9 @@ import { pool } from "@/lib/db";
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
+  const { id } = await params;
   const session = await getServerSession(authOptions);
   const role = (session?.user as { role?: string } | undefined)?.role;
   if (!session?.user || !["review_moderator","administrator"].includes(role ?? "")) {
@@ -16,6 +17,6 @@ export async function POST(
   if (!["PUBLISHED","HIDDEN","REMOVED"].includes(body.status)) {
     return NextResponse.json({ error: "Invalid status" }, { status: 400 });
   }
-  await pool.query("update forum_posts set status=$2 where id=$1", [params.id, body.status]);
+  await pool.query("update forum_posts set status=$2 where id=$1", [id, body.status]);
   return NextResponse.json({ status: body.status });
 }

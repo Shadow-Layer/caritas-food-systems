@@ -1,5 +1,7 @@
 import { pool } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 export default async function ForumPage() {
   const result = await pool.query(
     "select id,title,body,created_at from forum_posts where status='PUBLISHED' order by created_at desc",

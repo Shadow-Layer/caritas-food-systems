@@ -6,8 +6,9 @@ import { isValidConsentNumber } from "@/lib/policy/contact";
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
+  const { id } = await params;
   const session = await getServerSession(authOptions);
   if (!session?.user || (session.user as { role?: string }).role !== "provider") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -20,7 +21,7 @@ export async function POST(
   const userId = (session.user as { id: string }).id;
   const owner = await pool.query(
     "select p.id from providers p join listings l on l.provider_id=p.id where p.user_id=$1 and l.id=$2",
-    [userId, params.id],
+    [userId, id],
   );
   if (!owner.rows[0]) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const value = typeof body.value === "string" ? body.value.trim() : "";
@@ -32,7 +33,7 @@ export async function POST(
   const consentColumn = `${channel}_consent`;
   await pool.query(
     `update listing_contacts set ${column}=$2,${consentColumn}=$3,consent_updated_at=now() where listing_id=$1`,
-    [params.id, consent ? value : null, consent],
+    [id, consent ? value : null, consent],
   );
   return NextResponse.json({ channel, consent });
 }

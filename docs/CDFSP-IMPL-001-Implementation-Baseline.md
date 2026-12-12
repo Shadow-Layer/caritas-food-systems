@@ -1,4 +1,9 @@
 # Caritas Digital Food Systems Platform
+
+> **Current local build precedence:** [Local delivery direction](implementation-governance/LOCAL-DELIVERY-DIRECTION.md) supersedes any older geography, stack, gate or publishing assumptions below. Older planning and approval evidence is preserved.
+
+> **Decision update — 11 December 2026 (user direction, not institutional approval):** The user selected PostgreSQL for SD-26, stated they own SHA (SD-27), and selected adapting SHA (SD-04). This supersedes earlier text treating the MongoDB comparison or SHA ownership as undecided; PostGIS, application framework, detailed adaptation, third-party rights and all institutional gate approvals remain open. No SHA legacy data, accounts or credentials are imported. See CDFSP-DA-001 section K. Historical plan tasks remain planned, not completed.
+
 ## Implementation baseline — Rushinga District, Zimbabwe
 
 | Control | Entry |

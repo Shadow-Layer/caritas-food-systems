@@ -3,9 +3,10 @@ import { getPublicListing } from "@/lib/domain/listings";
 
 export async function GET(
   _request: Request,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
-  const listing = await getPublicListing(params.id);
+  const { id } = await params;
+  const listing = await getPublicListing(id);
   if (!listing) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json({ listing });
 }

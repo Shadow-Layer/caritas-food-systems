@@ -6,8 +6,9 @@ import { canModerateListing, type ApplicationRole } from "@/lib/policy/roles";
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
+  const { id } = await params;
   const session = await getServerSession(authOptions);
   const role = (session?.user as { role?: ApplicationRole } | undefined)?.role;
   if (!role || !canModerateListing(role)) {
@@ -26,30 +27,30 @@ export async function POST(
     let expiresAt: string | null = null;
     if (action === "approve") {
       status = "PUBLISHED";
-      const listing = await client.query("select kind from listings where id=$1", [params.id]);
+      const listing = await client.query("select kind from listings where id=$1", [id]);
       const kind = listing.rows[0]?.kind;
       expiresAt = kind === "service" ? "30 days" : "7 days";
     } else if (action === "reject") {
       status = "PENDING_CORRECTION";
     } else if (action === "withdraw") {
       status = "REMOVED";
-      await client.query("update listings set withdrawn_at=now() where id=$1", [params.id]);
+      await client.query("update listings set withdrawn_at=now() where id=$1", [id]);
     } else {
       status = "PUBLISHED";
-      const listing = await client.query("select kind from listings where id=$1", [params.id]);
+      const listing = await client.query("select kind from listings where id=$1", [id]);
       expiresAt = listing.rows[0]?.kind === "service" ? "30 days" : "7 days";
     }
     if (expiresAt) {
       await client.query(
         "update listings set status=$2,confirmed_at=now(),expires_at=now()+$3::interval,updated_at=now() where id=$1",
-        [params.id, status, expiresAt],
+        [id, status, expiresAt],
       );
     } else {
-      await client.query("update listings set status=$2,updated_at=now() where id=$1", [params.id, status]);
+      await client.query("update listings set status=$2,updated_at=now() where id=$1", [id, status]);
     }
     await client.query(
       "insert into listing_events(listing_id,actor_id,action,reason) values($1,$2,$3,$4)",
-      [params.id, actorId, action, body.reason ?? null],
+      [id, actorId, action, body.reason ?? null],
     );
     await client.query("COMMIT");
   } catch (error) {

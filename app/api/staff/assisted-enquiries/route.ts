@@ -14,15 +14,16 @@ export async function POST(request: Request) {
   if (!body.authorityBasis?.trim()) {
     return NextResponse.json({ error: "Withdrawable authority is required" }, { status: 400 });
   }
+  const id = randomUUID();
   await pool.query(
     "insert into assisted_enquiries(id,support_user_id,listing_id,subject,authority_basis,status) values($1,$2,$3,$4,$5,'OPEN')",
     [
-      randomUUID(),
+      id,
       (session.user as { id: string }).id,
       body.listingId ?? null,
       body.subject ?? null,
       body.authorityBasis.trim(),
     ],
   );
-  return NextResponse.json({ status: "OPEN" });
+  return NextResponse.json({ id, status: "OPEN" });
 }

@@ -6,10 +6,22 @@ import {
 } from "../../lib/policy/discovery";
 
 test("material edits require re-review", () => {
-  assert.equal(shouldReReviewMaterialEdit(["title"]), false);
-  assert.equal(shouldReReviewMaterialEdit(["wardId"]), true);
-  assert.equal(shouldReReviewMaterialEdit(["category"]), true);
-  assert.equal(shouldReReviewMaterialEdit(["contactConsent"]), true);
+  for (const field of [
+    "title",
+    "description",
+    "wardId",
+    "category",
+    "quantity",
+    "unit",
+    "askingPrice",
+    "currency",
+    "askingPriceDate",
+    "serviceArea",
+    "availability",
+    "contactConsent",
+  ]) {
+    assert.equal(shouldReReviewMaterialEdit([field]), true, `${field} requires review`);
+  }
 });
 
 test("only the owning provider or staff may withdraw a listing", () => {

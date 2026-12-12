@@ -3,30 +3,31 @@ import { searchPublicListings } from "@/lib/domain/listings";
 export default async function CataloguePage({
   searchParams,
 }: {
-  searchParams: { q?: string; district?: string; ward?: string; category?: string };
+  searchParams: Promise<{ q?: string; district?: string; ward?: string; category?: string }>;
 }) {
-  const listings = await searchPublicListings(searchParams);
+  const filters = await searchParams;
+  const listings = await searchPublicListings(filters);
   return (
     <section>
       <h1>Catalogue</h1>
       <form className="filters" method="get">
-        <label>Keyword<input name="q" defaultValue={searchParams.q ?? ""} /></label>
+        <label>Keyword<input name="q" defaultValue={filters.q ?? ""} /></label>
         <label>District
-          <select name="district" defaultValue={searchParams.district ?? ""}>
+          <select name="district" defaultValue={filters.district ?? ""}>
             <option value="">Any district</option>
             <option value="Rushinga">Rushinga</option>
             <option value="Mbire">Mbire</option>
           </select>
         </label>
         <label>Ward
-          <select name="ward" defaultValue={searchParams.ward ?? ""}>
+          <select name="ward" defaultValue={filters.ward ?? ""}>
             <option value="">Any ward</option>
             <option value="synthetic-rushinga-1">Rushinga · Ward 1 (fictional)</option>
             <option value="synthetic-mbire-1">Mbire · Ward 1 (fictional)</option>
           </select>
         </label>
         <label>Category
-          <select name="category" defaultValue={searchParams.category ?? ""}>
+          <select name="category" defaultValue={filters.category ?? ""}>
             <option value="">All categories</option>
             <option value="goats">Goats</option>
             <option value="livestock_services">Livestock services</option>
