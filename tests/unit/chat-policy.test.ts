@@ -38,6 +38,17 @@ test("conversation access is limited to buyer and provider", () => {
   assert.equal(canAccessConversation(["buyer-1", "provider-1"], "staff-1"), false);
 });
 
+test("expired or replayed requests cannot be declined", () => {
+  assert.equal(
+    canAcceptChatRequest(
+      { status: "PENDING", providerId: "provider-1", expiresAt: "2026-12-12T18:00:00Z" },
+      "provider-1",
+      new Date("2026-12-12T18:00:00Z"),
+    ),
+    false,
+  );
+});
+
 test("conversation creation requires the listing to remain eligible", () => {
   assert.equal(canCreateConversation({
     status: "PUBLISHED",
