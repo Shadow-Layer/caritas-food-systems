@@ -127,8 +127,13 @@ test("buyer and provider complete an enquiry in the inbox UI", async ({ browser 
     declinedRequestId = declinedRequest.rows[0]?.id;
     await providerPage.goto("/inbox");
     await providerPage.getByRole("link", { name: new RegExp(declinedListingTitle) }).click();
+    const declineResponsePromise = providerPage.waitForResponse(
+      (response) => response.url().endsWith(`/api/chat/requests/${declinedRequestId}/decline`) &&
+        response.request().method() === "POST",
+    );
     await providerPage.getByRole("button", { name: "Decline enquiry" }).click();
-    await expect(providerPage.getByRole("status")).toContainText("Enquiry declined");
+    const declineResponse = await declineResponsePromise;
+    expect(declineResponse.status()).toBe(200);
     await expect(providerPage.getByText("DECLINED", { exact: true })).toBeVisible();
     const declinedConversation = await database.query(
       "select id from conversations where request_id=$1",

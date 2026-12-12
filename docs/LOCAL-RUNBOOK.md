@@ -73,3 +73,15 @@ DATABASE_URL=postgresql://caritas:caritas@127.0.0.1:5432/caritas \
 npm run build
 NEXTAUTH_SECRET=local-runtime-only DATABASE_URL=postgresql://caritas:caritas@127.0.0.1:5432/caritas npm run start
 ```
+
+## Health and readiness
+
+- `/api/health` reports process liveness and is not a database check.
+- `/api/ready` verifies environment configuration and database access; it returns HTTP 503 when not ready and sets `Cache-Control: no-store`.
+- Production must use HTTPS, a secret of at least 32 characters and a valid `NEXTAUTH_URL`. Synthetic auth and synthetic seed guards must remain disabled outside local development.
+
+## Freshness and media
+
+- Goods default to 7 configurable trial days via `GOODS_FRESHNESS_DAYS`; services default to 30 via `SERVICE_FRESHNESS_DAYS`.
+- Invalid freshness values fail startup policy validation.
+- Listing photos are private/quarantined by default, limited to JPEG/PNG up to 5 MB, metadata-stripped, and public delivery requires staff approval plus public listing eligibility.

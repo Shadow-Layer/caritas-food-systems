@@ -42,4 +42,13 @@ After adding the deactivated-provider decline regression, the candidate was rebu
 - Named Caritas sponsor/acceptance authority, qualified privacy/legal processing decision, staffing, operational hosting, pilot approval and MEL thresholds are not evidenced.
 - No external systems, real user records, paid services or public deployment were used.
 
+## Current implementation extension — 12 December 2026
+
+- Task 5 chat/trust UI committed as `65e3b96`; the complete 16-test Playwright suite passed on a 360×800 Chromium viewport.
+- Task 6 configurable freshness committed as `533225c`; goods default to 7 days and services to 30 days, with environment validation and read-time database expiry.
+- Task 7 quarantined media committed as `d0081d1`; JPEG/PNG only, 5 MB maximum, Sharp metadata stripping, private storage and staff approval/withdrawal routes.
+- Task 8 adds `/api/health`, `/api/ready`, Docker Compose application configuration and production environment validation.
+- Latest local verification: 42 unit tests and 4 PostgreSQL integration tests passed; Playwright 16/16 passed.
+- Remaining public-release decisions include staff MFA, production hosting/HTTPS, authoritative wards, rights/privacy, media retention, staffing, SD-11 and institutional approval.
+
 Treat RTM `Passed` as local technical verification only, never as institutional gate approval. Items with the above gaps remain `Partial`, `Blocked`, or `Not run` as appropriate.

@@ -6,9 +6,9 @@ acceptance or public-release authority.
 
 ## Local technical verification
 
-- [x] Unit tests: 21 passed, 0 skipped (`npm test`).
-- [x] PostgreSQL integration tests: 3 passed against a blank, disposable PostgreSQL 16 database (`npm run test:integration` after migration and guarded seed).
-- [x] Browser journeys: 8 passed against the compiled production app (`npm run test:e2e`, Chromium emulation at 360×800).
+- [x] Unit tests: 42 passed, 0 skipped (`npm test`) in the latest local run.
+- [x] PostgreSQL integration tests: 4 passed against a blank, disposable PostgreSQL 16 database (`npm run test:integration` after migration and guarded seed).
+- [x] Browser journeys: 16 passed against the local Next.js app (`npm run test:e2e`, Chromium emulation at 360×800).
 - [x] Lint and type-check (`npm run lint && npm run type-check`); lint emitted the existing `next lint` deprecation warning.
 - [x] Production build (`npm run build`, Next.js 15.5.29).
 - [x] Production-mode smoke: `/`, `/catalogue` and `/api/listings/goat-1` returned HTTP 200; configured security headers were present.
@@ -23,7 +23,8 @@ acceptance or public-release authority.
 
 - [ ] Registration, recovery and production staff MFA; staff provisioning and account-recovery policy.
 - [ ] Production rate limits, health/readiness endpoints, operational logging/retention controls, scheduling and incident/recovery operations.
-- [ ] Safe optional media pipeline: private storage, metadata stripping, quarantine, staff review and withdrawal.
+- [x] Technical optional-media pipeline: private storage, metadata stripping, quarantine, staff approval and withdrawal routes are implemented.
+- [ ] Photo UI and approved storage/retention/operational policy remain before public media release.
 - [ ] Complete authoritative ward register for Rushinga and Mbire, verified provenance/rights, and evidence of coverage; the two local wards are fictional fixtures.
 - [ ] Owner-approved SD-11 withdrawal/no-route/cache policy; the local channel-only behavior is provisional.
 - [ ] Named institutional sponsor, receiving entity, accountable roles and acceptance authority.

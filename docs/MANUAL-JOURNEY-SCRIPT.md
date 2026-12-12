@@ -80,3 +80,13 @@ Actor: named Caritas product owner and acceptance authority. No such local fixtu
 3. Expected: applicable institutional decisions are signed and linked to requirements.
 
 Status: not run; appointments and approvals are unavailable in this local candidate. This script is not institutional approval or a passed gate.
+
+## J06 — Media quarantine
+
+Status: local technical partial, public release blocked.
+
+1. Use the provider photo route to upload an allowed JPEG or PNG fixture.
+2. Confirm the record enters `QUARANTINED`.
+3. Confirm anonymous/public delivery is unavailable until staff approval.
+4. Approve or withdraw through the staff media route and repeat public delivery.
+5. Verify private storage and metadata-stripped output remain outside public static assets.

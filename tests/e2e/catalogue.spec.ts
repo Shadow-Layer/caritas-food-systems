@@ -401,6 +401,7 @@ test("navigation exposes only destinations for the signed-in role", async ({ pag
     }
     await page.getByRole("button", { name: "Sign out" }).click();
     await page.waitForURL((url) => url.pathname === "/");
+    await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
   }
 });
 

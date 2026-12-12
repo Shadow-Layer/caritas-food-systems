@@ -2,8 +2,8 @@
 
 An independently developed website for potential Caritas acquisition or handover, for Rushinga and Mbire districts, Zimbabwe, where people can discover agricultural goods and services, find providers by ward, and take part in moderated reviews and community discussions. One website, one catalogue, one account system, one moderation workspace.
 
-> **Status: repository foundation — proposal for review, not a live service.**
-> No application is implemented, no institutional approval, procurement, budget or launch exists, and ward data, actual coverage, additional categories, staff and partners are not yet verified. The pilot scope is all wards in both districts. Every sample record, map shape and statistic associated with this project must be clearly labelled as illustrative unless verified.
+> **Status: local release candidate for synthetic testing — not an institutional or public launch.**
+> The application and vertical UI journeys are implemented for disposable local data. No institutional approval, procurement, verified Rushinga/Mbire ward register, public pilot authority or production hosting is established. Real or public data must not be loaded.
 
 | | |
 |---|---|
@@ -56,13 +56,25 @@ The two districts’ agricultural information is fragmented: buyers cannot tell 
 
 ## Getting started
 
-No dependencies, build or database are required yet. Verify the foundation and read the baseline:
+See `docs/LOCAL-RUNBOOK.md` for clean setup, synthetic accounts, migrations,
+browser tests, production-mode start and teardown.
 
 ```bash
-bash scripts/check-foundation.sh   # verifies documented structure
+podman run -d --name caritas-postgres \
+  -e POSTGRES_DB=caritas -e POSTGRES_USER=caritas -e POSTGRES_PASSWORD=caritas \
+  -p 127.0.0.1:5432:5432 docker.io/library/postgres:16-alpine
+npm ci
+npm run db:migrate
+DATABASE_URL=postgresql://caritas:caritas@127.0.0.1:5432/caritas \
+  ALLOW_SYNTHETIC_SEED=true npm run db:seed
+ENABLE_SYNTHETIC_AUTH=true \
+NEXTAUTH_URL=http://127.0.0.1:3000 \
+NEXTAUTH_SECRET=local-development-only-secret-change-me \
+DATABASE_URL=postgresql://caritas:caritas@127.0.0.1:5432/caritas \
+  npm run dev
 ```
 
-The [one implementation prompt](docs/implementation-governance/AGENT-IMPLEMENTATION-PROMPT.md) directs the agent to clone the pinned SHA reference separately, adapt it with PostgreSQL and add clean local startup, migrations, synthetic seeds and tests. Real personal data never enters the repository, seeds or CI.
+Health is available at `/api/health`; database readiness is `/api/ready`.
 
 ## Definition of done for the first build milestone
 
