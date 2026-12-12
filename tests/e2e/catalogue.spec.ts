@@ -21,6 +21,16 @@ test("public API does not expose private contact values", async ({ request }) =>
   expect(body).not.toContain("sms");
 });
 
+test("recovery APIs reject malformed JSON with 400", async ({ request }) => {
+  for (const endpoint of ["/api/auth/recovery", "/api/auth/recovery/reset"]) {
+    const response = await request.post(endpoint, {
+      headers: { "Content-Type": "application/json" },
+      data: "{",
+    });
+    expect(response.status(), endpoint).toBe(400);
+  }
+});
+
 test("synthetic provider can register, verify locally, recover access and sign in", async ({ page }) => {
   const email = `provider-${randomUUID()}@example.test`;
   const database = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -197,6 +207,16 @@ test("provider deactivation removes owned listings and role navigation is protec
     await secondPage.getByLabel("Password").fill("synthetic-provider-password");
     await secondPage.getByRole("button", { name: "Sign in" }).click();
     await secondPage.waitForURL(/\/$/);
+
+    const sessionCookies = await context.cookies();
+    const cookieHeader = sessionCookies.map(({ name, value }) => `${name}=${value}`).join("; ");
+    const crossOriginDeactivation = await page.request.post("/api/account/deactivate", {
+      headers: {
+        Origin: "https://attacker.invalid",
+        Cookie: cookieHeader,
+      },
+    });
+    expect(crossOriginDeactivation.status()).toBe(403);
 
     await page.goto("/account");
     await page.getByLabel("I understand this deactivates my account.").check();

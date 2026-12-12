@@ -3,7 +3,26 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { pool } from "@/lib/db";
 
-export async function POST() {
+function hasTrustedOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+
+  const allowedOrigins = [new URL(request.url).origin];
+  if (process.env.NEXTAUTH_URL) {
+    try {
+      allowedOrigins.push(new URL(process.env.NEXTAUTH_URL).origin);
+    } catch {
+      return false;
+    }
+  }
+  return allowedOrigins.includes(origin);
+}
+
+export async function POST(request: Request) {
+  if (!hasTrustedOrigin(request)) {
+    return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 });
+  }
+
   const session = await getServerSession(authOptions);
   const userId = (session?.user as { id?: string } | undefined)?.id;
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

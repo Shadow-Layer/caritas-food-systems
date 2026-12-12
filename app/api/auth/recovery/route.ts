@@ -11,7 +11,16 @@ export async function POST(request: Request) {
   )) {
     return NextResponse.json({ error: "Local synthetic recovery is unavailable." }, { status: 503 });
   }
-  const body = await request.json();
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json({ error: "Invalid JSON request." }, { status: 400 });
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request." }, { status: 400 });
+  }
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   if (isSyntheticTestEmail(email)) {
     const client = await pool.connect();
