@@ -1,5 +1,6 @@
 import { getPublicListing } from "@/lib/domain/listings";
 import { notFound } from "next/navigation";
+import { normalizeWhatsAppNumber } from "@/lib/policy/contact";
 
 export default async function ListingDetail({
   params,
@@ -34,8 +35,8 @@ export default async function ListingDetail({
         {listing.sms && (
           <a className="button secondary" href={`sms:${listing.sms}`}>Send SMS</a>
         )}
-        {listing.whatsapp && (
-          <a className="button secondary" href={`https://wa.me/${listing.whatsapp.replace(/[^0-9]/g, "")}`}>WhatsApp provider</a>
+        {listing.whatsapp && normalizeWhatsAppNumber(listing.whatsapp) && (
+          <a className="button secondary" href={`https://wa.me/${normalizeWhatsAppNumber(listing.whatsapp)}`}>WhatsApp provider</a>
         )}
       </div>
       {!listing.in_app_chat && !listing.phone && !listing.sms && !listing.whatsapp && (

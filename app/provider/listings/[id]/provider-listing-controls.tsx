@@ -62,11 +62,11 @@ export default function ProviderListingControls(props: Props) {
       <ContactControl channel="sms" label="SMS number" initialValue={props.sms} initialConsent={props.smsConsent} onSave={saveContact} busy={busy} />
       <ContactControl channel="whatsapp" label="WhatsApp number" initialValue={props.whatsapp} initialConsent={props.whatsappConsent} onSave={saveContact} busy={busy} />
       <div className="actions">
+        {props.status === "PUBLISHED" && (
+          <button type="button" disabled={busy} onClick={() => request(`/api/provider/listings/${props.id}/reconfirm`)}>Reconfirm listing</button>
+        )}
         {props.status !== "REMOVED" && (
-          <>
-            <button type="button" disabled={busy} onClick={() => request(`/api/provider/listings/${props.id}/reconfirm`)}>Reconfirm listing</button>
-            <button className="secondary" type="button" disabled={busy} onClick={() => request(`/api/provider/listings/${props.id}/withdraw`)}>Withdraw listing</button>
-          </>
+          <button className="secondary" type="button" disabled={busy} onClick={() => request(`/api/provider/listings/${props.id}/withdraw`)}>Withdraw listing</button>
         )}
       </div>
       {feedback && <p className="notice" role="status">{feedback}</p>}

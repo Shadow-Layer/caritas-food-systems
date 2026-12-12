@@ -4,6 +4,7 @@ import {
   channelOnlyPolicyAllowsListing,
   withdrawChannel,
   isValidConsentNumber,
+  normalizeWhatsAppNumber,
 } from "../../lib/policy/contact";
 
 test("channel-only provisional policy keeps eligible listing public", () => {
@@ -50,4 +51,12 @@ test("whatsapp withdrawal removes only the selected public channel", () => {
     whatsapp: null,
     whatsappConsent: false,
   });
+});
+
+test("whatsapp handoff normalizes Zimbabwe local and international numbers", () => {
+  assert.equal(normalizeWhatsAppNumber("0771234567"), "263771234567");
+  assert.equal(normalizeWhatsAppNumber("+263771234567"), "263771234567");
+  assert.equal(normalizeWhatsAppNumber("263771234567"), "263771234567");
+  assert.equal(normalizeWhatsAppNumber("+1 202 555 0123"), "12025550123");
+  assert.equal(normalizeWhatsAppNumber("phone"), null);
 });

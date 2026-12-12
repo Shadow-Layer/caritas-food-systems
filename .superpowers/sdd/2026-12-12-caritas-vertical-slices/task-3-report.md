@@ -41,3 +41,17 @@ Implemented the provider workspace and listing controls for goods and services, 
 - The public detail page exposes only individually consented external channels; public APIs deliberately omit channel values and consent metadata.
 - Reconfirm is restricted to currently published listings and refuses withdrawn listings.
 - Browser infrastructure required a local PostgreSQL container and stable NextAuth environment variables during verification.
+
+## Fix-loop round 1 evidence
+
+- Added `normalizeWhatsAppNumber()` contact-policy coverage for Zimbabwe local `0771234567`, `263...`, leading-plus `+263...`, and international `+1...` forms.
+- Updated public WhatsApp handoffs to use normalized international wa.me digits.
+- Corrected provider listing controls: reconfirm renders only for `PUBLISHED`; withdraw remains available for non-`REMOVED` statuses and is hidden after withdrawal.
+- Added focused Playwright coverage for:
+  - normalized WhatsApp public handoff
+  - published reconfirm and withdraw actions
+  - removed status after withdrawal and hidden reconfirm/withdraw controls
+  - `PENDING_CORRECTION` rejection feedback and hidden reconfirm control
+- Verification evidence:
+  - Contact unit suite: 33 tests passed
+  - Focused Playwright status/handoff suite: 2 tests passed

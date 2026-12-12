@@ -45,6 +45,75 @@ test("provider workspace exposes submission fields and kind-specific controls", 
   await context.close();
 });
 
+test("provider listing status controls show reconfirm, rejection and withdrawal outcomes", async ({ browser }) => {
+  const database = new Pool({ connectionString: process.env.DATABASE_URL });
+  const providerContext = await browser.newContext();
+  const provider = await providerContext.newPage();
+  try {
+    await database.query(
+      `update listings set status='PUBLISHED',withdrawn_at=null,confirmed_at=now(),
+        expires_at=now()+interval '7 days',updated_at=now() where id='goat-1'`,
+    );
+    await database.query(
+      `update listing_contacts set whatsapp='0771234567',whatsapp_consent=true
+       where listing_id='goat-1'`,
+    );
+    await provider.goto("/auth/login");
+    await expect(provider.getByRole("button", { name: "Sign in" })).toBeEnabled({ timeout: 20_000 });
+    await provider.getByLabel("Email").fill("provider@example.test");
+    await provider.getByLabel("Password").fill("fixture-only-password");
+    await provider.getByRole("button", { name: "Sign in" }).click();
+    await provider.waitForURL(/\/(|inbox)$/);
+
+    await provider.goto("/catalogue/goat-1");
+    await expect(provider.getByRole("link", { name: "WhatsApp provider" }))
+      .toHaveAttribute("href", "https://wa.me/263771234567");
+
+    await provider.goto("/provider/listings/goat-1");
+    await expect(provider.getByText("PUBLISHED", { exact: true })).toBeVisible();
+    await expect(provider.getByRole("button", { name: "Reconfirm listing" })).toBeVisible();
+    await expect(provider.getByRole("button", { name: "Withdraw listing" })).toBeVisible();
+    await provider.getByRole("button", { name: "Reconfirm listing" }).click();
+    await expect(provider.getByText("Action completed.", { exact: true })).toBeVisible();
+
+    await provider.getByRole("button", { name: "Withdraw listing" }).click();
+    await expect(provider.getByText("Action completed.", { exact: true })).toBeVisible();
+    await provider.goto("/provider/listings/goat-1");
+    await expect(provider.getByText("REMOVED", { exact: true })).toBeVisible();
+    await expect(provider.getByRole("button", { name: "Reconfirm listing" })).toHaveCount(0);
+    await expect(provider.getByRole("button", { name: "Withdraw listing" })).toHaveCount(0);
+
+    await database.query(
+      `update listings set status='PENDING_CORRECTION',withdrawn_at=null,updated_at=now() where id='goat-1'`,
+    );
+    await database.query(
+      `insert into listing_events(listing_id,actor_id,action,reason)
+       values('goat-1',(select id from users where email='provider@example.test'),'reject','Synthetic browser rejection')`,
+    );
+    await provider.goto("/provider/listings/goat-1");
+    await expect(provider.getByText("PENDING_CORRECTION", { exact: true })).toBeVisible();
+    await expect(provider.getByText(/Synthetic browser rejection/)).toBeVisible();
+    await expect(provider.getByText(/Changes are required/)).toBeVisible();
+    await expect(provider.getByRole("button", { name: "Reconfirm listing" })).toHaveCount(0);
+  } finally {
+    await database.query(
+      `update listings set status='PUBLISHED',withdrawn_at=null,confirmed_at=now(),
+        expires_at=now()+interval '7 days',updated_at=now() where id='goat-1'`,
+    );
+    await database.query(
+      `update listing_contacts set phone=null,sms=null,whatsapp=null,
+        phone_consent=false,sms_consent=false,whatsapp_consent=false,in_app_chat=true
+       where listing_id='goat-1'`,
+    );
+    await database.query(
+      `delete from listing_events where listing_id='goat-1' and action='reject'
+        and reason='Synthetic browser rejection'`,
+    );
+    await database.end();
+    await providerContext.close();
+  }
+});
+
 test("account lifecycle APIs reject malformed or non-object JSON with 400", async ({ request }) => {
   const cases = [
     { endpoint: "/api/auth/register", body: "{" },

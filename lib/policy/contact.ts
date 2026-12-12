@@ -22,7 +22,17 @@ export function withdrawChannel<
 }
 
 export function isValidConsentNumber(value: string) {
+  const normalized = normalizeWhatsAppNumber(value);
+  return normalized !== null;
+}
+
+export function normalizeWhatsAppNumber(value: string): string | null {
   const trimmed = value.trim();
-  if (!/^\+?[0-9]{7,15}$/.test(trimmed)) return false;
-  return true;
+  if (!/^\+?[0-9][0-9\s().-]*[0-9]$/.test(trimmed) && !/^\+?[0-9]+$/.test(trimmed)) {
+    return null;
+  }
+  const digits = trimmed.replace(/[^0-9]/g, "");
+  if (digits.length < 7 || digits.length > 15) return null;
+  if (digits.startsWith("0")) return `263${digits.slice(1)}`;
+  return digits;
 }
