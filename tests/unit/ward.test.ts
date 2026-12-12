@@ -16,9 +16,10 @@ test("district ward filtering keeps Rushinga and Mbire separate", () => {
 });
 
 const syntheticRegister = {
+  dataClass: "synthetic",
   version: "fictional-v1",
-  source: "synthetic test fixture",
-  rights: "Fictional data for local testing; no authority or real coverage claimed.",
+  source: "Sample local register",
+  rights: "Illustrative data for tests only; no real coverage or authority.",
   wards: [
     { id: "synthetic-rushinga-1", district: "Rushinga", label: "Ward 1 (fictional)" },
     { id: "synthetic-mbire-1", district: "Mbire", label: "Ward 1 (fictional)" },
@@ -27,6 +28,21 @@ const syntheticRegister = {
 
 test("validates stable ward IDs and allows same label across districts", () => {
   assert.deepEqual(validateWardRegister(syntheticRegister), syntheticRegister);
+});
+
+test("requires explicit synthetic data classification", () => {
+  const { dataClass: _dataClass, ...registerWithoutClass } = syntheticRegister;
+  assert.throws(
+    () => validateWardRegister(registerWithoutClass),
+    /dataClass/i,
+  );
+});
+
+test("blocks authoritative registers until an authority gate exists", () => {
+  assert.throws(
+    () => validateWardRegister({ ...syntheticRegister, dataClass: "authoritative" }),
+    /authoritative.*blocked/i,
+  );
 });
 
 test("rejects duplicate stable ward IDs", () => {
@@ -73,10 +89,10 @@ test("rejects districts outside Rushinga and Mbire", () => {
   );
 });
 
-test("requires explicit synthetic source and rights provenance", () => {
+test("requires explicit source and rights provenance", () => {
   assert.throws(
     () => validateWardRegister({ ...syntheticRegister, rights: "" }),
     /rights/i,
   );
-  assert.match(validateWardRegister(syntheticRegister).rights, /synthetic|fictional/i);
+  assert.equal(validateWardRegister(syntheticRegister).dataClass, "synthetic");
 });

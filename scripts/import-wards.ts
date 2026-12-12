@@ -11,9 +11,6 @@ const connectionString =
 
 export async function importWardRegister(client: Pick<PoolClient, "query">, input: unknown) {
   const register = validateWardRegister(input);
-  const syntheticProvenance = /synthetic|fictional|fixture/i.test(
-    `${register.source} ${register.rights}`,
-  );
   await client.query(
     `insert into ward_register_imports(version,source,rights,status,row_count)
      values($1,$2,$3,$4,$5)`,
@@ -21,7 +18,7 @@ export async function importWardRegister(client: Pick<PoolClient, "query">, inpu
       register.version,
       register.source,
       register.rights,
-      syntheticProvenance ? "synthetic" : "imported",
+      register.dataClass,
       register.wards.length,
     ],
   );

@@ -29,9 +29,10 @@ test("ward import persists stable IDs and synthetic provenance atomically", asyn
   const client = await setup.connect();
   const version = `test-${randomUUID()}`;
   const register = {
+    dataClass: "synthetic",
     version,
-    source: "synthetic test fixture",
-    rights: "Fictional data for local testing; no authority or real coverage claimed.",
+    source: "Sample local register",
+    rights: "Illustrative data for tests only; no real coverage or authority.",
     wards: [
       { id: `synthetic-rushinga-${version}`, district: "Rushinga", label: `Ward 1 ${version}` },
       { id: `synthetic-mbire-${version}`, district: "Mbire", label: `Ward 1 ${version}` },

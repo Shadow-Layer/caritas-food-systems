@@ -9,6 +9,7 @@ export type WardFixture = {
 };
 
 export type WardRegister = {
+  dataClass: "synthetic";
   version: string;
   source: string;
   rights: string;
@@ -30,6 +31,15 @@ function requiredText(value: unknown, field: string) {
 
 export function validateWardRegister(input: unknown): WardRegister {
   if (!isRecord(input)) throw new Error("Ward register must be a JSON object.");
+
+  if (input.dataClass !== "synthetic" && input.dataClass !== "authoritative") {
+    throw new Error('Ward register dataClass must be "synthetic" or "authoritative".');
+  }
+  if (input.dataClass === "authoritative") {
+    throw new Error(
+      "Authoritative ward register imports are blocked until a separate authority and rights verification gate exists.",
+    );
+  }
 
   const version = requiredText(input.version, "version");
   const source = requiredText(input.source, "source");
@@ -61,7 +71,7 @@ export function validateWardRegister(input: unknown): WardRegister {
     return { id, district: district as District, label };
   });
 
-  return { version, source, rights, wards };
+  return { dataClass: "synthetic", version, source, rights, wards };
 }
 
 export function filterWardFixtures(
