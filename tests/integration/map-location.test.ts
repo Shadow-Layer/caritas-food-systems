@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
+import { searchPublicListings } from "../../lib/domain/listings";
 
 const connectionString =
   process.env.DATABASE_URL ??
@@ -59,6 +60,8 @@ test("migration preserves ward districts and supports wardless listings", async 
     );
     assert.equal(wardless.rows[0].ward_id, null);
     assert.equal(wardless.rows[0].district, "Mbire");
+    const publicResults = await searchPublicListings({ q: `Wardless listing ${suffix}` });
+    assert.equal(publicResults.some((listing) => listing.id === listingId), true);
   } finally {
     await pool.query("delete from listing_locations where listing_id=$1", [listingId]);
     await pool.query("delete from listings where id=$1", [listingId]);

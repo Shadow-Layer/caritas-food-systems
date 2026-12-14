@@ -1,58 +1,11 @@
 import { pool } from "../db";
-import { isListingPublic, type ListingVisibilityRecord } from "../policy/listingVisibility";
+import { isListingPublic } from "../policy/listingVisibility";
+import {
+  projectPublicListing,
+  type PublicListingProjection,
+} from "../policy/public-location";
 
-export type PublicListing = {
-  id: string;
-  title: string;
-  description: string;
-  kind: "goods" | "service";
-  category: string;
-  quantity: number | null;
-  unit: string | null;
-  asking_price: number | null;
-  currency: string | null;
-  asking_price_date: string | null;
-  service_area: string | null;
-  availability: string | null;
-  confirmed_at: string | null;
-  expires_at: string | null;
-  district: string;
-  ward_id: string;
-  ward_label: string;
-  provider_id: string;
-  provider_name: string;
-  in_app_chat: boolean;
-  phone: string | null;
-  sms: string | null;
-  whatsapp: string | null;
-};
-
-function iso(value: unknown): string | null {
-  if (value instanceof Date) return value.toISOString();
-  return typeof value === "string" ? value : null;
-}
-
-function dateOnly(value: unknown): string | null {
-  if (value instanceof Date) {
-    const year = value.getFullYear();
-    const month = String(value.getMonth() + 1).padStart(2, "0");
-    const day = String(value.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  }
-  return typeof value === "string" ? value.slice(0, 10) : null;
-}
-
-function normalizeListing(row: Record<string, unknown>): PublicListing {
-  return {
-    ...(row as unknown as PublicListing),
-    asking_price_date: dateOnly(row.asking_price_date),
-    confirmed_at: iso(row.confirmed_at),
-    expires_at: iso(row.expires_at),
-    phone: row.phone_consent === true ? (typeof row.phone === "string" ? row.phone : null) : null,
-    sms: row.sms_consent === true ? (typeof row.sms === "string" ? row.sms : null) : null,
-    whatsapp: row.whatsapp_consent === true ? (typeof row.whatsapp === "string" ? row.whatsapp : null) : null,
-  };
-}
+export type PublicListing = PublicListingProjection;
 
 export async function searchPublicListings(filters: {
   q?: string;
@@ -74,7 +27,7 @@ export async function searchPublicListings(filters: {
   }
   if (filters.district) {
     values.push(filters.district);
-    clauses.push(`w.district = $${values.length}`);
+    clauses.push(`coalesce(l.district,w.district) = $${values.length}`);
   }
   if (filters.ward) {
     values.push(filters.ward);
@@ -85,13 +38,19 @@ export async function searchPublicListings(filters: {
     clauses.push(`l.category = $${values.length}`);
   }
   const result = await pool.query(
-    `select l.*, w.district,w.label as ward_label,p.name as provider_name,
-      c.in_app_chat,c.phone,c.sms,c.whatsapp,c.phone_consent,c.sms_consent,c.whatsapp_consent
+    `select l.id,l.title,l.description,l.kind,l.category,l.quantity,l.unit,
+      l.asking_price,l.currency,l.asking_price_date,l.service_area,l.availability,
+      l.confirmed_at,l.expires_at,l.withdrawn_at,l.status,l.ward_id,
+      coalesce(l.district,w.district) as district,w.label as ward_label,
+      p.id as provider_id,p.name as provider_name,
+      c.in_app_chat,c.phone,c.sms,c.whatsapp,c.phone_consent,c.sms_consent,c.whatsapp_consent,
+      ll.publish_permission,ll.public_marker_kind,ll.public_latitude,ll.public_longitude
      from listings l
-     join wards w on w.id=l.ward_id
+     left join wards w on w.id=l.ward_id
      join providers p on p.id=l.provider_id
      left join users u on u.id=p.user_id
      join listing_contacts c on c.listing_id=l.id
+     left join listing_locations ll on ll.listing_id=l.id
      where ${clauses.join(" and ")}
      order by l.confirmed_at desc nulls last,l.created_at desc`,
     values,
@@ -108,18 +67,24 @@ export async function searchPublicListings(filters: {
       whatsapp: null,
       wardLabel: row.ward_label,
     }),
-  ).map((row) => normalizeListing(row));
+  ).map((row) => projectPublicListing(row as Record<string, unknown>) as PublicListing);
 }
 
 export async function getPublicListing(id: string) {
   const result = await pool.query(
-    `select l.*, w.district,w.label as ward_label,p.name as provider_name,
-      c.in_app_chat,c.phone,c.sms,c.whatsapp,c.phone_consent,c.sms_consent,c.whatsapp_consent
+    `select l.id,l.title,l.description,l.kind,l.category,l.quantity,l.unit,
+      l.asking_price,l.currency,l.asking_price_date,l.service_area,l.availability,
+      l.confirmed_at,l.expires_at,l.withdrawn_at,l.status,l.ward_id,
+      coalesce(l.district,w.district) as district,w.label as ward_label,
+      p.id as provider_id,p.name as provider_name,
+      c.in_app_chat,c.phone,c.sms,c.whatsapp,c.phone_consent,c.sms_consent,c.whatsapp_consent,
+      ll.publish_permission,ll.public_marker_kind,ll.public_latitude,ll.public_longitude
      from listings l
-     join wards w on w.id=l.ward_id
+     left join wards w on w.id=l.ward_id
      join providers p on p.id=l.provider_id
      left join users u on u.id=p.user_id
      join listing_contacts c on c.listing_id=l.id
+     left join listing_locations ll on ll.listing_id=l.id
      where l.id=$1 and p.deactivated_at is null and u.deactivated_at is null`,
     [id],
   );
@@ -136,5 +101,5 @@ export async function getPublicListing(id: string) {
     whatsapp: null,
     wardLabel: row.ward_label,
   })) return null;
-  return normalizeListing(row);
+  return projectPublicListing(row as Record<string, unknown>) as PublicListing;
 }
