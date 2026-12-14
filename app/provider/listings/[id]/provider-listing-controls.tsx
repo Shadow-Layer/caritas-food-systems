@@ -1,6 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
+
+const LocationPicker = dynamic(() => import("@/components/location-picker"), {
+  ssr: false,
+});
 
 type Props = {
   id: string;
@@ -14,6 +19,12 @@ type Props = {
   smsConsent: boolean;
   whatsapp: string | null;
   whatsappConsent: boolean;
+  district: "Rushinga" | "Mbire";
+  wardId: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  confirmed: boolean;
+  publishPermission: boolean;
 };
 
 export default function ProviderListingControls(props: Props) {
@@ -22,6 +33,14 @@ export default function ProviderListingControls(props: Props) {
   const [status, setStatus] = useState(props.status);
   const [title, setTitle] = useState(props.title);
   const [description, setDescription] = useState(props.description);
+  const [location, setLocation] = useState({
+    district: props.district,
+    wardId: props.wardId,
+    latitude: props.latitude,
+    longitude: props.longitude,
+    confirmed: props.confirmed,
+    publishPermission: props.publishPermission,
+  });
 
   async function request(path: string, method = "POST", body?: Record<string, unknown>) {
     setBusy(true);
@@ -68,6 +87,25 @@ export default function ProviderListingControls(props: Props) {
       <ContactControl channel="phone" label="Phone number" initialValue={props.phone} initialConsent={props.phoneConsent} onSave={saveContact} busy={busy} />
       <ContactControl channel="sms" label="SMS number" initialValue={props.sms} initialConsent={props.smsConsent} onSave={saveContact} busy={busy} />
       <ContactControl channel="whatsapp" label="WhatsApp number" initialValue={props.whatsapp} initialConsent={props.whatsappConsent} onSave={saveContact} busy={busy} />
+      <LocationPicker
+        value={location}
+        onChange={async (nextLocation) => {
+          setLocation(nextLocation);
+          setBusy(true);
+          const response = await fetch(`/api/provider/listings/${props.id}/location`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(nextLocation),
+          });
+          const result = await response.json();
+          setBusy(false);
+          if (!response.ok) setFeedback(result.error ?? "Unable to save location.");
+          else {
+            setStatus(result.status);
+            setFeedback("Location change submitted for review.");
+          }
+        }}
+      />
       <div className="actions">
         {status === "PUBLISHED" && (
           <button type="button" disabled={busy} onClick={() => request(`/api/provider/listings/${props.id}/reconfirm`)}>Reconfirm listing</button>

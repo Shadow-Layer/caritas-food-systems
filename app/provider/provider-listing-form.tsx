@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+
+const LocationPicker = dynamic(() => import("@/components/location-picker"), {
+  ssr: false,
+});
 
 type Ward = { id: string; district: string; label: string };
 
@@ -10,6 +15,14 @@ export default function ProviderListingForm({ wards }: { wards: Ward[] }) {
   const [kind, setKind] = useState("goods");
   const [feedback, setFeedback] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [location, setLocation] = useState({
+    district: "Rushinga" as "Rushinga" | "Mbire",
+    wardId: null as string | null,
+    latitude: null as number | null,
+    longitude: null as number | null,
+    confirmed: false,
+    publishPermission: false,
+  });
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,6 +36,11 @@ export default function ProviderListingForm({ wards }: { wards: Ward[] }) {
       title: form.get("title"),
       description: form.get("description"),
       wardId: form.get("wardId"),
+      district: location.district,
+      location: {
+        ...location,
+        district: location.district,
+      },
       inAppChat,
       phone: form.get("phone"),
       phoneConsent: form.get("phoneConsent") === "on",
@@ -89,12 +107,26 @@ export default function ProviderListingForm({ wards }: { wards: Ward[] }) {
         </select>
       </label>
       <label>Ward
-        <select name="wardId" required>
-          {wards.map((ward) => (
-            <option key={ward.id} value={ward.id}>{ward.district} · {ward.label}</option>
-          ))}
+        <select
+          name="wardId"
+          value={location.wardId ?? ""}
+          onChange={(event) => setLocation((current) => ({
+            ...current,
+            wardId: event.target.value || null,
+          }))}
+        >
+          <option value="">No ward (optional)</option>
+          {wards
+            .filter((ward) => ward.district === location.district)
+            .map((ward) => (
+              <option key={ward.id} value={ward.id}>{ward.label}</option>
+            ))}
         </select>
       </label>
+      <LocationPicker
+        value={location}
+        onChange={(nextLocation) => setLocation(nextLocation)}
+      />
       <label>Description<textarea name="description" maxLength={4000} /></label>
       {kind === "goods" ? (
         <>

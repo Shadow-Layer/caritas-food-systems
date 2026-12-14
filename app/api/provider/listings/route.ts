@@ -6,6 +6,8 @@ import { randomUUID } from "node:crypto";
 import { canSubmitListing, type ApplicationRole } from "@/lib/policy/roles";
 import { isValidDateOnly } from "@/lib/policy/listingInput";
 import { isValidConsentNumber } from "@/lib/policy/contact";
+import { validateProviderLocationPayload } from "@/lib/policy/location";
+import { isSyntheticAuthEnabled } from "@/lib/authTokens";
 
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
@@ -20,8 +22,8 @@ export async function POST(request: Request) {
     !body.category.trim() ||
     typeof body.title !== "string" ||
     !body.title.trim() ||
-    typeof body.wardId !== "string" ||
-    !body.wardId.trim()
+    typeof body.district !== "string" ||
+    !["Rushinga","Mbire"].includes(body.district)
   ) {
     return NextResponse.json({ error: "Invalid listing" }, { status: 400 });
   }
@@ -70,6 +72,35 @@ export async function POST(request: Request) {
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
   const sms = typeof body.sms === "string" ? body.sms.trim() : "";
   const whatsapp = typeof body.whatsapp === "string" ? body.whatsapp.trim() : "";
+  const wardId = typeof body.wardId === "string" && body.wardId.trim()
+    ? body.wardId.trim()
+    : null;
+  if (wardId) {
+    const ward = await pool.query(
+      "select id,district from wards where id=$1",
+      [wardId],
+    );
+    if (!ward.rows[0] || ward.rows[0].district !== body.district) {
+      return NextResponse.json({ error: "Ward must belong to the selected district." }, { status: 400 });
+    }
+  }
+  const location = body.location && typeof body.location === "object"
+    ? body.location as Record<string, unknown>
+    : {
+        district: body.district,
+        wardId,
+        latitude: null,
+        longitude: null,
+        confirmed: false,
+        publishPermission: false,
+      };
+  const locationValidation = validateProviderLocationPayload(location);
+  if (!locationValidation.ok) {
+    return NextResponse.json({ error: locationValidation.error }, { status: 400 });
+  }
+  if (location.district !== body.district) {
+    return NextResponse.json({ error: "Location district must match listing district." }, { status: 400 });
+  }
   if (
     (phoneConsent && !isValidConsentNumber(phone)) ||
     (smsConsent && !isValidConsentNumber(sms)) ||
@@ -85,14 +116,19 @@ export async function POST(request: Request) {
   try {
     await client.query("BEGIN");
     await client.query(
+      "update providers set district=$2,ward_id=$3 where id=$1",
+      [provider.rows[0].id, body.district, wardId],
+    );
+    await client.query(
       `insert into listings(
-        id,provider_id,ward_id,kind,category,title,description,quantity,unit,
+        id,provider_id,ward_id,district,kind,category,title,description,quantity,unit,
         asking_price,currency,asking_price_date,service_area,availability,status
-      ) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'SUBMITTED')`,
+      ) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'SUBMITTED')`,
       [
         id,
         provider.rows[0].id,
-        body.wardId,
+        wardId,
+        body.district,
         body.kind,
         body.category.trim(),
         body.title.trim(),
@@ -104,6 +140,36 @@ export async function POST(request: Request) {
         askingPriceDate,
         body.kind === "service" ? body.serviceArea.trim() : null,
         body.kind === "service" ? body.availability.trim() : null,
+      ],
+    );
+    const confirmed = location.confirmed === true;
+    const publishPermission = location.publishPermission === true;
+    const latitude = confirmed ? location.latitude as number : null;
+    const longitude = confirmed ? location.longitude as number : null;
+    const syntheticMode = isSyntheticAuthEnabled(
+      process.env.ENABLE_SYNTHETIC_AUTH,
+      process.env.DATABASE_URL,
+      process.env.NEXTAUTH_URL,
+      process.env.APP_ENV,
+    );
+    const syntheticMarker = syntheticMode && confirmed && publishPermission;
+    await client.query(
+      `insert into listing_locations(
+        listing_id,selected_latitude,selected_longitude,district,ward_id,
+        location_confirmed_at,publish_permission,public_marker_kind,
+        public_latitude,public_longitude,updated_at
+      ) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now())`,
+      [
+        id,
+        latitude,
+        longitude,
+        body.district,
+        wardId,
+        confirmed ? new Date() : null,
+        publishPermission,
+        syntheticMarker ? "synthetic" : "none",
+        syntheticMarker ? latitude : null,
+        syntheticMarker ? longitude : null,
       ],
     );
     await client.query(

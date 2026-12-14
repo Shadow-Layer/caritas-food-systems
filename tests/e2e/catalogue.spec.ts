@@ -179,6 +179,51 @@ test("administrator provisions a staff account through the staff UI", async ({ b
   }
 });
 
+test("provider submits a wardless confirmed-pin listing through visible controls", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const database = new Pool({ connectionString: process.env.DATABASE_URL });
+  const title = `Wardless pin listing ${randomUUID()}`;
+  try {
+    await page.goto("/auth/login");
+    await page.getByLabel("Email").fill("provider@example.test");
+    await page.getByLabel("Password").fill("fixture-only-password");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
+    await page.goto("/provider");
+    await page.getByLabel("Listing kind").selectOption("goods");
+    await page.getByLabel("Title").fill(title);
+    await page.getByLabel("Description").fill("Synthetic wardless location journey");
+    await page.getByLabel("Ward").selectOption("");
+    await page.getByLabel("District").selectOption("Mbire");
+    await expect(page.locator(".location-picker-map")).toBeVisible();
+    await page.getByRole("button", { name: "Use map center as pin" }).click();
+    await page.getByRole("button", { name: "Confirm location" }).click();
+    await page.getByLabel("Quantity").fill("4");
+    await page.getByLabel("Unit").fill("goats");
+    await page.getByRole("button", { name: "Submit listing" }).click();
+    await expect(page.getByText("Listing submitted for review.", { exact: true })).toBeVisible();
+    await expect(page.locator("article").filter({ hasText: title })).toContainText("SUBMITTED");
+  } finally {
+    await database.query(
+      "delete from listing_events where listing_id in (select id from listings where title=$1)",
+      [title],
+    );
+    await database.query(
+      "delete from listing_locations where listing_id in (select id from listings where title=$1)",
+      [title],
+    );
+    await database.query(
+      "delete from listing_contacts where listing_id in (select id from listings where title=$1)",
+      [title],
+    );
+    await database.query("delete from listings where title=$1", [title]);
+    await context.close();
+    await database.end();
+  }
+});
+
 test("provider workspace exposes submission fields and kind-specific controls", async ({ browser }) => {
   const context = await browser.newContext();
   const page = await context.newPage();

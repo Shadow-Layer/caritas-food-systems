@@ -18,14 +18,17 @@ export default async function ProviderListingPage({
   const userId = (session.user as { id: string }).id;
   const result = await pool.query(
     `select l.*,c.phone,c.sms,c.whatsapp,c.phone_consent,c.sms_consent,c.whatsapp_consent,c.in_app_chat,
-      w.district,w.label as ward_label,
+      coalesce(l.district,w.district) as district,w.label as ward_label,
+      ll.selected_latitude,ll.selected_longitude,ll.location_confirmed_at,
+      ll.publish_permission,ll.ward_id as location_ward_id,
       (select le.reason from listing_events le where le.listing_id=l.id
        and le.action='reject'
        order by le.created_at desc limit 1) as rejection_reason
      from listings l
      join providers p on p.id=l.provider_id
      join listing_contacts c on c.listing_id=l.id
-     join wards w on w.id=l.ward_id
+     left join wards w on w.id=l.ward_id
+     left join listing_locations ll on ll.listing_id=l.id
      where l.id=$1 and p.user_id=$2`,
     [id, userId],
   );
@@ -61,6 +64,12 @@ export default async function ProviderListingPage({
         smsConsent={listing.sms_consent}
         whatsapp={listing.whatsapp}
         whatsappConsent={listing.whatsapp_consent}
+        district={listing.district ?? "Rushinga"}
+        wardId={listing.location_ward_id ?? listing.ward_id ?? null}
+        latitude={listing.selected_latitude !== null && listing.selected_latitude !== undefined ? Number(listing.selected_latitude) : null}
+        longitude={listing.selected_longitude !== null && listing.selected_longitude !== undefined ? Number(listing.selected_longitude) : null}
+        confirmed={listing.location_confirmed_at !== null}
+        publishPermission={listing.publish_permission === true}
       />
       <ProviderPhotoForm listingId={listing.id} photos={photos.rows} />
     </article>
