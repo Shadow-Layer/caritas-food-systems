@@ -69,3 +69,16 @@ export function getMapConfig(
     attribution,
   };
 }
+
+export function validateTestTileCoordinate(
+  value: string,
+  kind: "z" | "x" | "y",
+  zoom?: number,
+): boolean {
+  if (!/^\d+$/.test(value)) return false;
+  const coordinate = Number(value);
+  if (!Number.isSafeInteger(coordinate) || coordinate < 0) return false;
+  if (kind === "z") return coordinate <= 30;
+  if (!Number.isInteger(zoom) || zoom === undefined || zoom < 0 || zoom > 30) return false;
+  return coordinate < 2 ** zoom;
+}

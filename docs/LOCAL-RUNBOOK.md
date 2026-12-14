@@ -88,14 +88,30 @@ project before starting the browser suite.
 - Invalid freshness values fail startup policy validation.
 - Listing photos are private/quarantined by default, limited to JPEG/PNG up to 5 MB, metadata-stripped, and public delivery requires staff approval plus public listing eligibility.
 
-## Offline synthetic map
+## Leaflet, CARTO and live basemap keys
 
-- `/map` uses a dependency-free SVG with pan, zoom and reset controls.
-- District/ward/category controls use the same public listing eligibility
-  projection as `/catalogue`; text discovery remains complete if the map is
-  unavailable.
-- Overlays are explicitly fictional and must not be presented as official
-  Rushinga/Mbire boundaries or precise locations.
+- `/map` uses Leaflet and React Leaflet. The default CARTO Voyager tile template
+  is `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png`.
+- Set `NEXT_PUBLIC_MAP_API_KEY` in `.env.production` or the container runtime
+  environment. Set `NEXT_PUBLIC_MAP_TILE_URL` to override the provider URL.
+  Restart the app container after changing map settings; a key change does not
+  require rebuilding the application image because `/api/map-config` reads
+  runtime environment values.
+- The basemap key is browser-visible and is not a server secret. Restrict and
+  quota it according to the provider's supported controls.
+- Missing keys, invalid URLs, tile errors or quota failures show "Map
+  unavailable" while `/catalogue`, `/api/listings` and text discovery continue
+  to work.
+- Live tiles require internet access and external provider terms. OSM/CARTO
+  attribution is linked and visible. Live CARTO access, key restrictions and
+  live quota behavior are not verified until the owner supplies and tests a key.
+- Deterministic test tiles require `NEXT_PUBLIC_MAP_ENABLE_TEST_TILES=true` and
+  `NEXT_PUBLIC_MAP_TEST_TILE_URL=/test-tiles/{z}/{x}/{y}.png`. The test route
+  is rejected in `APP_ENV=production`.
+
+Provider-pin locations are private selected coordinates. Real listings keep
+public markers disabled until a precision/public-consent policy is approved.
+Synthetic seed listings may demonstrate clearly labelled public markers only.
 
 ## Single-server production Compose handoff
 
@@ -156,6 +172,7 @@ application with public discovery, a protected user route and approved versus
 quarantined media; row counts alone are insufficient.
 
 No hosting, live SMTP delivery verification, live staff MFA acceptance,
-application GIS map, privacy or retention authority, authoritative ward
+live CARTO key/tile verification, public marker precision/consent authority,
+privacy or retention authority, authoritative ward
 coverage, SD-11 decision, or public pilot permission is established by this
 container package.

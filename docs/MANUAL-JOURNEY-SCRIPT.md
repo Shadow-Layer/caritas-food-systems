@@ -13,9 +13,10 @@ Actor: anonymous guest. Setup: clean migrated/seeded local database.
 3. Open a current fictional goat offer and find the synthetic livestock service.
 4. Expected: ward, quantity/unit, optional dated asking price, freshness,
    service area and availability are visible; private contact values are absent.
-5. Optionally open `/map`. Zoom, pan or reset it; select Rushinga, synthetic ward
-   1 and goats. The result must open through the same eligible public listing.
-   The map overlay is explicitly synthetic and is never required for catalogue discovery.
+5. Optionally open `/map`. With test tiles or a live configured key, pan/zoom
+   and filter by district/ward/category. The same eligible public listing must
+   remain available in text and map drill-down views. If the key or tiles are
+   unavailable, catalogue search must still work.
 
 Failure: no match must be described as unknown coverage, not zero coverage.
 These fixture wards are not authoritative and do not demonstrate full district
@@ -26,8 +27,8 @@ coverage. Anonymous visitors cannot see private contact values or chat.
 Actors: `provider@example.test`, then `staff@example.test`.
 
 1. Sign in as the provider, open the provider workspace and submit a goat offer
-   through the listing form, including its synthetic ward, quantity/unit and
-   optional dated asking price.
+   through the listing form, including an independent district, optional ward,
+   quantity/unit, optional dated asking price and an optional confirmed pin.
 2. As a guest, search the catalogue for the unique title before review.
    Expected: the pending offer is absent.
 3. Sign in as staff, find the submission in the staff workspace and approve it

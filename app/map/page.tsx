@@ -53,6 +53,24 @@ export default async function MapPage({
           .map((listing) => listing.map_marker)
           .filter((marker) => marker !== null)}
       />
+      <h2>Eligible listings</h2>
+      {listings.length === 0 ? (
+        <p className="notice">No current matches. This does not mean coverage is absent or zero.</p>
+      ) : (
+        <div className="card-grid">
+          {listings.map((listing) => (
+            <article className="card" key={listing.id}>
+              <p className="status">{listing.kind}</p>
+              <h3><a href={`/catalogue/${listing.id}`}>{listing.title}</a></h3>
+              <p>{listing.district}{listing.ward_label ? ` · ${listing.ward_label}` : ""}</p>
+              {listing.quantity !== null && <p>Reported quantity: {listing.quantity} {listing.unit}</p>}
+              {listing.asking_price !== null && (
+                <p>Seller asking price: {listing.currency} {listing.asking_price} · {listing.asking_price_date}</p>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

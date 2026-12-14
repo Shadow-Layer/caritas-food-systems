@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateListingLocation } from "../../lib/policy/location";
+import {
+  validateListingLocation,
+  canEditListingLocation,
+} from "../../lib/policy/location";
 
 test("location accepts valid coordinates and independent district", () => {
   assert.deepEqual(
@@ -45,4 +48,11 @@ test("location rejects mismatched coordinates and unsupported districts", () => 
     district: "Mbire",
     confirmed: false,
   }).ok, true);
+});
+
+test("withdrawn or removed listings cannot reopen through location edits", () => {
+  assert.equal(canEditListingLocation("REMOVED", new Date()), false);
+  assert.equal(canEditListingLocation("PUBLISHED", new Date()), false);
+  assert.equal(canEditListingLocation("PUBLISHED", null), true);
+  assert.equal(canEditListingLocation("PENDING_CORRECTION", null), true);
 });

@@ -71,3 +71,11 @@ test("only synthetic public marker kind is exposed", () => {
     longitude: 31.1,
   });
 });
+
+test("public date-only projection does not shift local calendar dates", () => {
+  const projected = projectPublicListing({
+    ...baseRow,
+    asking_price_date: new Date(2026, 11, 12),
+  });
+  assert.equal(projected.asking_price_date, "2026-12-12");
+});

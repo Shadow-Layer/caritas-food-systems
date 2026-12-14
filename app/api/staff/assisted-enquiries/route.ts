@@ -67,7 +67,7 @@ export async function POST(request: Request) {
     if (listingTarget.id) {
       const eligibleListing = await client.query(
         `select 1 from listings l
-         join wards w on w.id=l.ward_id
+         left join wards w on w.id=l.ward_id
          join providers p on p.id=l.provider_id
         join users u on u.id=p.user_id
          join listing_contacts c on c.listing_id=l.id

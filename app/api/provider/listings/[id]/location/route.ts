@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { validateProviderLocationPayload } from "@/lib/policy/location";
+import { canEditListingLocation } from "@/lib/policy/location";
 import { isSyntheticAuthEnabled } from "@/lib/authTokens";
 
 export const runtime = "nodejs";
@@ -41,13 +42,16 @@ export async function POST(
   }
   const userId = (session.user as { id: string }).id;
   const owner = await pool.query(
-    `select l.id from listings l
+    `select l.id,l.status,l.withdrawn_at from listings l
      join providers p on p.id=l.provider_id
      where l.id=$1 and p.user_id=$2`,
     [id, userId],
   );
   if (!owner.rows[0]) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  if (!canEditListingLocation(owner.rows[0].status, owner.rows[0].withdrawn_at)) {
+    return NextResponse.json({ error: "Withdrawn listings cannot be reopened by location edits." }, { status: 409 });
   }
 
   const confirmed = body.confirmed === true;

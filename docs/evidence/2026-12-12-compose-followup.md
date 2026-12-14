@@ -9,6 +9,11 @@ bare commit and not to a GitHub Actions run. No commit was created or pushed.
 **Data boundary:** disposable PostgreSQL projects and fictional fixtures only;
 no real personal data or production credentials.
 
+> **Historical evidence:** this report predates migration
+> `010-real-listing-map.sql` and the Leaflet/CARTO implementation. Use
+> `docs/evidence/2026-12-14-real-map-location.md` for current map/location
+> verification counts and blockers.
+
 This date/revision context applies to each requirement row in
 [`CDFSP-RTM-001-v0.2.csv`](../implementation-governance/CDFSP-RTM-001-v0.2.csv).
 Per-row status and evidence links remain in its `Execution status` and `Actual

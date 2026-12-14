@@ -5,7 +5,7 @@
 
 ## 1. Purpose and scope
 
-One independently accessible, ward-first marketplace for discovering agricultural goods and services and contacting providers in a bounded two-district pilot. Digital Hubs are optional support points. The pilot geographic scope is all wards in Rushinga and Mbire. This does not imply complete listing or service coverage. Goats are in scope; up to two extra crop/food categories and service coverage remain to be confirmed. Account-free browse, text/ward results and detail views are core. The map is optional. No student accommodation, settlement, checkout, escrow, lending, managed delivery, automated trading, certification or guarantee of fulfilment. Reviews, private reports and forum threads are distinct.
+One independently accessible marketplace for discovering agricultural goods and services and contacting providers in Rushinga and Mbire. Digital Hubs are optional support points. The pilot geographic scope is Rushinga and Mbire, not a claim of complete ward or listing coverage. Goats are in scope; up to two extra crop/food categories and service coverage remain to be confirmed. Account-free browse, text/district results and detail views are core. Wards are optional; providers may select an independent district and optional user-confirmed pin. The map is optional and must not replace text discovery. No student accommodation, settlement, checkout, escrow, lending, managed delivery, automated trading, certification or guarantee of fulfilment. Reviews, private reports and forum threads are distinct.
 
 **Decision precedence:** the 11 December product decisions in CDFSP-DA-001 section K supersede older SHA alternatives where they differ. The user will develop locally starting from SHA, retaining, adapting or removing components as required, and later push to GitHub. PostgreSQL remains the selected datastore; replacing SHA’s MongoDB-backed persistence where needed is part of adaptation. The user stated they own SHA; the component review still records applicable third-party obligations and excludes legacy data, credentials and accounts. Keep the existing SHA application framework as the local starting point rather than reopening a framework comparison. PostGIS and production hosting/deployment remain open. Source review of SHA is not runtime evidence.
 
@@ -15,8 +15,8 @@ Roles below are descriptive, not an approved role matrix. A buyer may browse as 
 
 | ID | Journey and exception |
 |---|---|
-| J01 | Guest searches by ward/category, opens a current goat offer and finds a relevant service; works when the map fails or no current matches exist. |
-| J02 | Provider registers, submits a good/service, optionally adds a photo; staff reviews; material changes return to review. Denied or incomplete submissions remain out of public results. |
+| J01 | Guest searches by district/ward/category or a listing location when available, opens a current goat offer and finds a relevant service; works when the map fails or no current matches exist. |
+| J02 | Provider registers, submits a good/service with independent district and optional ward/pin, optionally adds a photo; staff reviews private location and submission; material changes return to review. Denied or incomplete submissions remain out of public results. |
 | J03 | Buyer uses a consented external route or signs in to send a bounded enquiry to an opted-in provider. Acceptance opens chat; a declined, unaccepted or expired request must not open it. Timing, notifications and fallback are open. |
 | J04 | Staff record authority and permission to assist, handle the enquiry, then close it; unstaffed support must not be represented as available. |
 | J05 | Signed-in user may review a provider, file a private report or post in a forum according to separate policies; moderators triage without publishing private reports. |
@@ -35,7 +35,7 @@ For institutional handover, record receiving entity, sponsor, accountable roles,
 
 ### SCP-01
 
-Deliver one independently accessible agricultural marketplace covering all wards in Rushinga and Mbire, piloting goats plus up to two additional discovery-selected crop/food categories and relevant services. Keep student accommodation out. Do not treat optional climate, nutrition, learning or other modules as core scope.
+Deliver one independently accessible agricultural marketplace for Rushinga and Mbire, piloting goats plus up to two additional discovery-selected crop/food categories and relevant services. Ward-first coverage is not a technical prerequisite: listings may be wardless and use independent district plus an optional confirmed pin. Keep student accommodation out. Do not treat optional climate, nutrition, learning or other modules as core scope.
 
 **Basis:** SD-03, SD-04, SD-32 · **Status:** Direction · **Checkpoint:** G1/G3 · **Journeys:** J01,J08 · **Verification:** VT-SCP-01
 
@@ -83,13 +83,13 @@ Apply the same eligibility policy across public list, search, detail, map, count
 
 ### GEO-01
 
-Provide searchable district and ward identifiers and labels for every ward in Rushinga and Mbire. Any geometry used must have validated provenance and publication rights; map tiles and geometry are not a dependency for text/list discovery.
+Ward functionality is optional. Listings and providers may store an independent Rushinga/Mbire district without a ward. Existing ward records and ward labels are preserved and remain optional. A complete verified ward register and authoritative ward geometry are not prerequisites for listing, text discovery or the real basemap. Any geometry used must have validated provenance and publication rights.
 
 **Basis:** SD-03, SD-13, SD-15, SD-24 · **Status:** Direction+TBD · **Checkpoint:** G2/G3 · **Journeys:** J01 · **Verification:** VT-GEO-01
 
 ### GEO-02
 
-Publish ward-level locations for offers. Do not expose exact household or farm positions; exact points are limited to approved public service sites. Apply this to APIs, maps, exports and media metadata.
+Providers may tap or drag a private pin and explicitly confirm a latitude/longitude. District, ward and pin are not proofs of one another. The exact selected coordinate is private by default and is visible only to the provider and authorised staff. Public marker precision and publication consent remain open decisions. Do not expose exact household or farm positions; real public markers remain disabled until an approved safe public representation replaces the existing restriction.
 
 **Basis:** SD-14, SD-21, SD-23 · **Status:** Direction · **Checkpoint:** G1/G3 · **Journeys:** J01,J02 · **Verification:** VT-GEO-02
 
@@ -209,7 +209,7 @@ Separate account and provider profiles, goods offers, services, ward references,
 
 | Priority | Gate or affected work | Closure evidence / next action |
 |---|---|---|
-| 1 | **Local implementation — not gated by Caritas acquisition, procurement, GitHub or public release** | Start from SHA in a separate local project, record keep/adapt/remove choices, build fresh PostgreSQL persistence with synthetic data, and exercise ward-first discovery and the provider workflow. Check applicable third-party terms before redistributing components; do not import legacy records, accounts or credentials. |
+| 1 | **Local implementation — not gated by Caritas acquisition, procurement, GitHub or public release** | Start from SHA in a separate local project, record keep/adapt/remove choices, build fresh PostgreSQL persistence with synthetic data, and exercise district/text/map discovery and the provider pin workflow. Ward is optional. Check applicable third-party terms before redistributing components; do not import legacy records, accounts or credentials. |
 | 2 | **Pilot geography / G1** | All wards in Rushinga and Mbire are the intended catalogue geography. Validate each district’s ward IDs, labels and source before claiming full ward coverage. Geometry and publication rights are required only for the optional real map; real service coverage and other categories remain unverified. Use fictional fixtures locally. |
 | 3 | **SD-11 — blocks final withdrawal acceptance** | Decide channel-only removal versus whole-listing removal. Never expose withdrawn details. Draft recommendation: remove the affected number and buttons while retaining an otherwise eligible listing; separately define fallback if no route remains and cache invalidation timing. This does not block other local work. |
 | 4 | **GitHub — later handoff** | The user will push later; verify repository access and remote state at that point. No integration write is needed to start locally. |

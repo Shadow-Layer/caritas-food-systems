@@ -3,7 +3,7 @@
 An independently developed website for potential Caritas acquisition or handover, for Rushinga and Mbire districts, Zimbabwe, where people can discover agricultural goods and services, find providers by ward, and take part in moderated reviews and community discussions. One website, one catalogue, one account system, one moderation workspace.
 
 > **Status: incomplete local release candidate for synthetic testing — not production-ready or approved for public launch.**
-> Local Compose packaging and 21 browser journeys pass against fictional data. Production SMTP delivery is implemented but not live-verified; staff TOTP MFA, provisioning and database-backed sensitive-action rate limits are implemented locally. The optional map is an explicitly synthetic, offline SVG; authoritative ward/district GIS remains blocked. No institutional approval, procurement, verified Rushinga/Mbire ward register, public pilot authority or production hosting is established. Real or public data must not be loaded.
+> Local Compose packaging and 24 browser journeys pass against fictional data. Production SMTP delivery is implemented but not live-verified; staff TOTP MFA, provisioning and database-backed sensitive-action rate limits are implemented locally. The Leaflet/CARTO map is configurable with deterministic test tiles, but live key/tile access and real public marker precision remain unverified/blocked. No institutional approval, procurement, verified Rushinga/Mbire ward register, public pilot authority or production hosting is established. Real or public data must not be loaded.
 
 | | |
 |---|---|

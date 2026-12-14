@@ -54,21 +54,20 @@ test("map test tiles and unavailable state preserve catalogue discovery", async 
   await expect(page.getByText("Fictional goat offer")).toBeVisible();
 });
 
-test("guest can use the offline synthetic map and drill down to an eligible listing", async ({ page }) => {
+test("guest can use the real map and drill down to an eligible listing", async ({ page }) => {
   await page.goto("/map");
-  await expect(page.getByRole("heading", { name: "Synthetic discovery map" })).toBeVisible();
-  await expect(page.getByText("Illustrative synthetic ward overlays, not official boundaries.")).toBeVisible();
-  await expect(page.getByRole("img", { name: "Synthetic district and ward discovery map" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Zoom in" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Zoom out" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Discovery map" })).toBeVisible();
+  await expect(page.getByText(/approved public-location marker policy/i)).toBeVisible();
+  await expect(page.locator(".real-discovery-map")).toBeVisible();
   await page.getByRole("combobox", { name: "District" }).selectOption("Rushinga");
   await page.getByRole("combobox", { name: "Ward" }).selectOption("synthetic-rushinga-1");
   await page.getByRole("combobox", { name: "Category" }).selectOption("goats");
+  const mapFilterNavigation = page.waitForURL(/district=Rushinga/);
   await page.getByRole("button", { name: "Apply map filters" }).click();
+  await mapFilterNavigation;
   await expect(page.getByRole("link", { name: "Fictional goat offer" })).toBeVisible();
   await page.getByRole("link", { name: "Fictional goat offer" }).click();
   await expect(page.getByRole("heading", { name: "Fictional goat offer" })).toBeVisible();
-  await expect(page.locator("body")).not.toContainText("Leaflet");
 });
 
 test("guest can browse the mobile catalogue without a map", async ({ page }) => {
@@ -592,6 +591,7 @@ test("provider deactivation removes owned listings and role navigation is protec
           category: "goats",
           title: "Synthetic listing before deactivation",
           wardId: "synthetic-rushinga-1",
+          district: "Rushinga",
           quantity: 1,
           unit: "goat",
         }),
@@ -722,7 +722,7 @@ test("provider listing submission preserves goods price and quantity fields", as
     await provider.getByLabel("Currency", { exact: true }).fill("USD");
     await provider.getByLabel("Price date", { exact: true }).fill("2026-12-12");
     await provider.getByRole("button", { name: "Submit listing" }).click();
-    await expect(provider.getByRole("status")).toHaveText("Listing submitted for review.");
+    await expect(provider.getByText("Listing submitted for review.", { exact: true })).toBeVisible();
     const offerCard = provider.locator("article").filter({ hasText: offerTitle });
     await expect(offerCard).toContainText("SUBMITTED");
     const offerHref = await offerCard.getByRole("link", { name: offerTitle }).getAttribute("href");
@@ -765,7 +765,7 @@ test("provider listing submission preserves goods price and quantity fields", as
     );
     await provider.getByRole("button", { name: "Save changes" }).click();
     expect((await firstEdit).ok()).toBeTruthy();
-    await expect(provider.getByRole("status")).toHaveText("Action completed.");
+    await expect(provider.getByText("Action completed.", { exact: true })).toBeVisible();
     await provider.goto(`/provider/listings/${offerId}`);
     await expect(provider.getByText("PENDING_CORRECTION", { exact: true })).toBeVisible();
     expect((await guest.goto(`/catalogue/${offerId}`))?.status()).toBe(404);
@@ -785,7 +785,7 @@ test("provider listing submission preserves goods price and quantity fields", as
     );
     await provider.getByRole("button", { name: "Save changes" }).click();
     expect((await secondEdit).ok()).toBeTruthy();
-    await expect(provider.getByRole("status")).toHaveText("Action completed.");
+    await expect(provider.getByText("Action completed.", { exact: true })).toBeVisible();
     await provider.goto(`/provider/listings/${offerId}`);
     await expect(provider.getByText("PENDING_CORRECTION", { exact: true })).toBeVisible();
     await staff.goto("/staff");
@@ -811,7 +811,7 @@ test("provider listing submission preserves goods price and quantity fields", as
     await provider.getByLabel("Service area").fill("Rushinga and Mbire (synthetic)");
     await provider.getByLabel("Availability").fill("Weekdays (synthetic)");
     await provider.getByRole("button", { name: "Submit listing" }).click();
-    await expect(provider.getByRole("status")).toHaveText("Listing submitted for review.");
+    await expect(provider.getByText("Listing submitted for review.", { exact: true })).toBeVisible();
     const serviceCard = provider.locator("article").filter({ hasText: serviceTitle });
     const serviceHref = await serviceCard.getByRole("link", { name: serviceTitle }).getAttribute("href");
     const serviceId = serviceHref?.split("/").at(-1);
@@ -852,7 +852,7 @@ test("provider listing submission preserves goods price and quantity fields", as
     );
     await provider.getByRole("button", { name: "Withdraw listing" }).click();
     expect((await withdrawal).ok()).toBeTruthy();
-    await expect(provider.getByRole("status")).toHaveText("Action completed.");
+    await expect(provider.getByText("Action completed.", { exact: true })).toBeVisible();
     await expect.poll(async () => (await guest.goto(`/catalogue/${serviceId}`))?.status()).toBe(404);
   } finally {
     const created = await database.query(

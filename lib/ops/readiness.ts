@@ -7,6 +7,7 @@ const requiredTables = [
   "listings",
   "listing_contacts",
   "auth_tokens",
+  "listing_locations",
   "auth_attempt_windows",
   "listing_media",
 ];

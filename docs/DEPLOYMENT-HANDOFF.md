@@ -71,6 +71,26 @@ runtime services.
   relay/sender is configured and verified. Staff TOTP and provisioning are
   implemented but require live owner policy verification.
 
+## Owner map-key configuration
+
+Set `NEXT_PUBLIC_MAP_TILE_URL`, `NEXT_PUBLIC_MAP_API_KEY`,
+`NEXT_PUBLIC_MAP_ATTRIBUTION`, and the test-tile flags in `.env.production`.
+The default tile template is CARTO Voyager:
+
+```text
+https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key={key}
+```
+
+Do not commit the key. It is browser-visible and should be restricted/quota
+managed by the provider. Restart the app container after changing map
+settings; runtime `/api/map-config` reads the container environment, so an
+image rebuild is not required for a key-only change.
+
+Live tiles require internet access and provider terms. Visible linked
+attribution is for © OpenStreetMap contributors and © CARTO. Missing key,
+invalid URL, quota or tile outage shows a fallback while `/catalogue`
+continues. Test-tile variables must remain false in production.
+
 ## Backup, restore and recovery
 
 For consistency, stop app writes, dump the DB, and archive media while the

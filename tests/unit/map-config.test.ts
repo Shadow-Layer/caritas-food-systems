@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getMapConfig } from "../../lib/map-config";
+import { getMapConfig, validateTestTileCoordinate } from "../../lib/map-config";
 
 test("map is disabled without a live key", () => {
   const config = getMapConfig({
@@ -35,4 +35,11 @@ test("unsafe map URLs are rejected", () => {
     NEXT_PUBLIC_MAP_API_KEY: "public-test-key",
   });
   assert.equal(config.enabled, false);
+});
+
+test("test tile coordinates are numeric and bounded", () => {
+  assert.equal(validateTestTileCoordinate("12", "z"), true);
+  assert.equal(validateTestTileCoordinate("3", "x", 12), true);
+  assert.equal(validateTestTileCoordinate("4096", "x", 12), false);
+  assert.equal(validateTestTileCoordinate("<script>", "z"), false);
 });
