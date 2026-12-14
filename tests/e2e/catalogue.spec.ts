@@ -224,6 +224,99 @@ test("provider submits a wardless confirmed-pin listing through visible controls
   }
 });
 
+test("staff reviews a synthetic pin, guest discovers it, and withdrawal removes public access", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const providerContext = await browser.newContext();
+  const staffContext = await browser.newContext();
+  const guestContext = await browser.newContext();
+  const provider = await providerContext.newPage();
+  const staff = await staffContext.newPage();
+  const guest = await guestContext.newPage();
+  const database = new Pool({ connectionString: process.env.DATABASE_URL });
+  const title = `Synthetic staff pin ${randomUUID()}`;
+  let listingId = "";
+  try {
+    await provider.goto("/auth/login");
+    await provider.getByLabel("Email").fill("provider@example.test");
+    await provider.getByLabel("Password").fill("fixture-only-password");
+    await provider.getByRole("button", { name: "Sign in" }).click();
+    await provider.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
+    await provider.goto("/provider");
+    await provider.getByLabel("Listing kind").selectOption("goods");
+    await provider.getByLabel("Title").fill(title);
+    await provider.getByLabel("Description").fill("Synthetic staff location review");
+    await provider.getByLabel("Ward").selectOption("");
+    await provider.getByLabel("District").selectOption("Mbire");
+    await expect(provider.locator(".location-picker-map")).toBeVisible();
+    await provider.getByRole("button", { name: "Use map center as pin" }).click();
+    await provider.getByRole("button", { name: "Confirm location" }).click();
+    await provider.getByRole("checkbox", { name: "Consent to publish a public location marker" }).check();
+    await provider.getByLabel("Quantity").fill("5");
+    await provider.getByLabel("Unit").fill("goats");
+    await provider.getByRole("button", { name: "Submit listing" }).click();
+    await expect(provider.getByText("Listing submitted for review.", { exact: true })).toBeVisible();
+    const card = provider.locator("article").filter({ hasText: title });
+    listingId = (await card.getByRole("link", { name: title }).getAttribute("href"))?.split("/").at(-1) ?? "";
+    expect(listingId).not.toBe("");
+
+    await staff.goto("/auth/login");
+    await staff.getByLabel("Email").fill("staff@example.test");
+    await staff.getByLabel("Password").fill("fixture-only-password");
+    await staff.getByRole("button", { name: "Sign in" }).click();
+    await staff.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
+    await staff.goto("/staff");
+    const staffCard = staff.locator("article").filter({ hasText: listingId });
+    await expect(staffCard.getByText(/Selected location \(staff-only\):/)).toBeVisible();
+    await expect(staffCard.getByText(/publish permission:/i)).toBeVisible();
+    const approve = staffCard.locator("form").filter({ hasText: "Approve listing" });
+    await approve.getByLabel("Decision reason").fill("Synthetic location review");
+    const approval = staff.waitForResponse(
+      (response) => response.url().includes(`/api/staff/listings/${listingId}`) &&
+        response.request().method() === "POST",
+    );
+    await approve.getByRole("button", { name: "Approve listing" }).click();
+    expect((await approval).ok()).toBeTruthy();
+
+    await guest.goto(`/catalogue?q=${encodeURIComponent(title)}&district=Mbire&category=goats`);
+    await expect(guest.getByRole("link", { name: title })).toBeVisible();
+    const mapResponse = await guest.request.get(`/api/listings/map?q=${encodeURIComponent(title)}&district=Mbire&category=goats`);
+    expect(mapResponse.ok()).toBeTruthy();
+    const mapBody = await mapResponse.json();
+    expect(mapBody.markers.some((marker: { listingId: string }) => marker.listingId === listingId)).toBeTruthy();
+
+    await provider.goto(`/provider/listings/${listingId}`);
+    const consent = provider.getByRole("checkbox", { name: "Consent to publish a public location marker" });
+    await expect(consent).toBeChecked();
+    await consent.uncheck();
+    await expect(provider.getByText("Location change submitted for review.", { exact: true })).toBeVisible({ timeout: 15_000 });
+    const withdrawnMarkerResponse = await guest.request.get(`/api/listings/map?q=${encodeURIComponent(title)}&district=Mbire&category=goats`);
+    const withdrawnMarkerBody = await withdrawnMarkerResponse.json();
+    expect(withdrawnMarkerBody.markers.some((marker: { listingId: string }) => marker.listingId === listingId)).toBeFalsy();
+    expect((await guest.goto(`/catalogue/${listingId}`))?.status()).toBe(404);
+
+    await provider.goto(`/provider/listings/${listingId}`);
+    await provider.getByRole("button", { name: "Withdraw listing" }).click();
+    await expect(provider.getByText("Action completed.", { exact: true })).toBeVisible();
+    expect((await guest.goto(`/catalogue/${listingId}`))?.status()).toBe(404);
+  } finally {
+    if (listingId) {
+      await database.query("delete from listing_events where listing_id=$1", [listingId]);
+      await database.query("delete from listing_locations where listing_id=$1", [listingId]);
+      await database.query("delete from listing_contacts where listing_id=$1", [listingId]);
+      await database.query("delete from listings where id=$1", [listingId]);
+    } else {
+      await database.query("delete from listing_events where listing_id in (select id from listings where title=$1)", [title]);
+      await database.query("delete from listing_locations where listing_id in (select id from listings where title=$1)", [title]);
+      await database.query("delete from listing_contacts where listing_id in (select id from listings where title=$1)", [title]);
+      await database.query("delete from listings where title=$1", [title]);
+    }
+    await providerContext.close();
+    await staffContext.close();
+    await guestContext.close();
+    await database.end();
+  }
+});
+
 test("provider workspace exposes submission fields and kind-specific controls", async ({ browser }) => {
   const context = await browser.newContext();
   const page = await context.newPage();

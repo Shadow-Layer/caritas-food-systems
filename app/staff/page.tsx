@@ -23,9 +23,15 @@ export default async function StaffPage() {
   if (!isStaffMfaSatisfied(role, mfaVerified, syntheticMode)) redirect("/account");
   const [listings, reports, forumPosts, media] = await Promise.all([
     pool.query(
-      `select id,title,status,category,ward_id,created_at from listings
-       where status in ('SUBMITTED','PENDING_CORRECTION','PUBLISHED')
-       order by created_at`,
+      `select l.id,l.title,l.status,l.category,l.ward_id,l.created_at,
+        coalesce(l.district,w.district) as district,w.label as ward_label,
+        ll.selected_latitude,ll.selected_longitude,ll.location_confirmed_at,
+        ll.publish_permission,ll.public_marker_kind
+       from listings l
+       left join wards w on w.id=l.ward_id
+       left join listing_locations ll on ll.listing_id=l.id
+       where l.status in ('SUBMITTED','PENDING_CORRECTION','PUBLISHED')
+       order by l.created_at`,
     ),
     pool.query(
       "select id,status,body,created_at from private_reports where status!='CLOSED' order by created_at",
@@ -56,7 +62,13 @@ export default async function StaffPage() {
             <article className="card" key={listing.id}>
               <p className="status">{listing.status}</p>
               <h3>{listing.title}</h3>
-              <p>{listing.category} · {listing.ward_id}</p>
+              <p>{listing.category} · {listing.district ?? "District not set"}{listing.ward_label ? ` · ${listing.ward_label}` : ""}</p>
+              {listing.location_confirmed_at && (
+                <p>
+                  Selected location (staff-only): {Number(listing.selected_latitude).toFixed(6)}, {Number(listing.selected_longitude).toFixed(6)}
+                </p>
+              )}
+              <p>publish permission: {listing.publish_permission ? "granted" : "withdrawn or not set"}</p>
               <p>Listing ID: {listing.id}</p>
               {listing.status === "PUBLISHED" ? (
                 <>
