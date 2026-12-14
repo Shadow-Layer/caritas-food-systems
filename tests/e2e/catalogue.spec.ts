@@ -26,6 +26,34 @@ function testTotpCode(secret: string) {
   return (value % 1000000).toString().padStart(6, "0");
 }
 
+test("map test tiles and unavailable state preserve catalogue discovery", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/map", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Discovery map" })).toBeVisible();
+  await expect(page.getByText("Text and district/ward/category discovery remain available")).toBeVisible();
+
+  await page.route("**/api/map-config", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        enabled: false,
+        testMode: false,
+        tileUrl: null,
+        apiKey: null,
+        attribution: "© OpenStreetMap contributors © CARTO",
+      }),
+    });
+  });
+  await page.goto("/map", { waitUntil: "domcontentloaded" });
+  await expect(page.getByText(/Map unavailable/)).toBeVisible();
+  await page.goto("/catalogue");
+  await page.getByLabel("District").selectOption("Rushinga");
+  await page.getByLabel("Ward").selectOption("synthetic-rushinga-1");
+  await page.getByLabel("Category").selectOption("goats");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByText("Fictional goat offer")).toBeVisible();
+});
+
 test("guest can use the offline synthetic map and drill down to an eligible listing", async ({ page }) => {
   await page.goto("/map");
   await expect(page.getByRole("heading", { name: "Synthetic discovery map" })).toBeVisible();

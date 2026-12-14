@@ -45,6 +45,8 @@ services:
       ALLOW_SYNTHETIC_SEED: "false"
       MAIL_ADAPTER: local
       MEDIA_STORAGE_DIR: /var/lib/caritas/media
+      NEXT_PUBLIC_MAP_ENABLE_TEST_TILES: "true"
+      NEXT_PUBLIC_MAP_TEST_TILE_URL: "/test-tiles/{z}/{x}/{y}.png"
       HOSTNAME: 0.0.0.0
       PORT: 3000
     ports:

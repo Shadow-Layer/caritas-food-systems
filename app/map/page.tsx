@@ -1,6 +1,6 @@
 import { searchPublicListings } from "@/lib/domain/listings";
 import { listWards } from "@/lib/domain/wards";
-import SyntheticMap from "@/components/synthetic-map";
+import DiscoveryMapLoader from "@/components/discovery-map-loader";
 
 export default async function MapPage({
   searchParams,
@@ -19,9 +19,9 @@ export default async function MapPage({
   ]);
   return (
     <section>
-      <h1>Synthetic discovery map</h1>
-      <p>Illustrative synthetic ward overlays, not official boundaries.</p>
-      <p>Text and ward-level discovery remain available without this optional map.</p>
+      <h1>Discovery map</h1>
+      <p>Real listings require an approved public-location marker policy; currently only clearly labelled synthetic markers are demonstrated.</p>
+      <p>Text and district/ward/category discovery remain available without this optional map.</p>
       <form className="filters" method="get">
         <label>Keyword<input name="q" defaultValue={filters.q ?? ""} /></label>
         <label>District
@@ -48,12 +48,10 @@ export default async function MapPage({
         </label>
         <button type="submit">Apply map filters</button>
       </form>
-      <SyntheticMap
-        listings={listings}
-        wards={wards}
-        district={district}
-        ward={ward}
-        category={category}
+      <DiscoveryMapLoader
+        markers={listings
+          .map((listing) => listing.map_marker)
+          .filter((marker) => marker !== null)}
       />
     </section>
   );

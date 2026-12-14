@@ -53,6 +53,10 @@ services:
       ALLOW_SYNTHETIC_SEED: "false"
       MAIL_ADAPTER: smtp
       MEDIA_STORAGE_DIR: /var/lib/caritas/media
+      NEXT_PUBLIC_MAP_TILE_URL: ${NEXT_PUBLIC_MAP_TILE_URL:-https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key={key}}
+      NEXT_PUBLIC_MAP_API_KEY: ${NEXT_PUBLIC_MAP_API_KEY:-}
+      NEXT_PUBLIC_MAP_ATTRIBUTION: ${NEXT_PUBLIC_MAP_ATTRIBUTION:-© OpenStreetMap contributors © CARTO}
+      NEXT_PUBLIC_MAP_ENABLE_TEST_TILES: "false"
       HOSTNAME: 0.0.0.0
       PORT: 3000
     ports:

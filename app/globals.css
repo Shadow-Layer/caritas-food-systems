@@ -40,3 +40,7 @@ footer { padding:1.5rem 5vw; border-top:1px solid var(--line); background:white;
 .ward-area rect { fill:#fff; stroke:#6c7f70; stroke-width:2; }
 .ward-area text { fill:#17324d; font-size:14px; pointer-events:none; }
 .ward-area.selected rect { fill:#cfe7d7; stroke:#1f6f43; stroke-width:4; }
+.real-discovery-map { width:100%; height:32rem; border-radius:.75rem; border:1px solid var(--line); }
+.listing-marker { border-radius:50%; background:#1f6f43; border:3px solid white; box-shadow:0 2px 6px rgba(0,0,0,.35); }
+.listing-marker span { display:block; width:100%; height:100%; }
+.map-attribution { display:flex; gap:.75rem; flex-wrap:wrap; font-size:.875rem; }
