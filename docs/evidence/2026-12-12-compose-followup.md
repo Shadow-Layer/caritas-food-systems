@@ -42,9 +42,9 @@ Results on that fresh project:
 |---|---|---|
 | Lint | `npm run lint` | Passed; Next.js printed its existing `next lint` deprecation notice, no lint errors. |
 | Type check | `npm run type-check` | Passed. |
-| Unit | `npm test` | 47 passed, 0 failed, 0 skipped. |
+| Unit | `npm test` | 53 passed, 0 failed, 0 skipped. |
 | PostgreSQL integration | `DATABASE_URL=postgresql://caritas:caritas-test-only@127.0.0.1:55440/caritas npm run test:integration` | 5 passed, 0 failed, 0 skipped. |
-| Browser journeys | `DATABASE_URL=postgresql://caritas:caritas-test-only@127.0.0.1:55440/caritas PLAYWRIGHT_BASE_URL=http://127.0.0.1:3005 npm run test:e2e -- --workers=1` | 18 passed, 0 failed, 0 skipped, Chromium at 360×800. |
+| Browser journeys | `DATABASE_URL=postgresql://caritas:caritas-test-only@127.0.0.1:55440/caritas PLAYWRIGHT_BASE_URL=http://127.0.0.1:3005 npm run test:e2e -- --workers=1` | 21 passed, 0 failed, 0 skipped, Chromium at 360×800. |
 | Dependency audit | `npm audit --audit-level=moderate` | 0 vulnerabilities reported. |
 | Production image build | performed by Compose app build | Passed; standalone app image built and ran as UID 1000 (`node`). |
 | Readiness | `curl --fail http://127.0.0.1:3005/api/ready` | HTTP 200, schema-aware readiness. |
@@ -81,6 +81,40 @@ podman run --rm --entrypoint node \
   -e DATABASE_URL=postgresql://127.0.0.1/caritas \
   caritas-release-app:latest scripts/validate-runtime-env.mjs
 ```
+
+  ## Account and staff security follow-up
+
+  The account-security slice now includes production registration/recovery routing,
+  SMTP transport configuration, DB-backed authentication and sensitive-action
+  rate limits, encrypted TOTP staff secrets, staff MFA enrollment, and
+  administrator-only staff provisioning. The synthetic test profile preserves
+  `@example.test` isolation and local mail capture; production rejects synthetic
+  accounts, synthetic seeds and local mail.
+
+  The registration page and API share a ward-class policy: synthetic mode lists
+  synthetic wards, while production mode lists authoritative wards. Because no
+  authoritative register is supplied, production provider registration safely
+  has no synthetic ward options rather than leaking or mixing fixtures.
+
+  Browser tests now prove staff MFA enrollment and administrator staff
+  provisioning through visible UI controls. Staff mutations require a
+  MFA-verified session outside synthetic mode. Production SMTP delivery itself
+  was not attempted and remains an owner/hosting verification; no live sender or
+  real account was used.
+
+  ## Offline synthetic GIS follow-up
+
+  The app now provides `/map`, implemented with an offline SVG and no third-party
+  tile or map SDK dependency. It includes pan/zoom/reset controls, district and
+  ward filters, and ward-level drill-down links to listings returned by the same
+  `searchPublicListings` eligibility projection used by text discovery. The
+  overlay is explicitly labelled synthetic and uses no official boundary,
+  household, farm or precise coordinate data. Browser test
+  `guest can use the offline synthetic map and drill down to an eligible listing`
+  proves a Rushinga/ward/category map filter opens the goat listing.
+
+  Real district geometry and authoritative ward overlays remain blocked until
+  the owner supplies a verified register with source and publication rights.
 
 Both new regressions were observed failing before the fixes and passed after.
 The image build completed, but its first Compose restart command omitted the
@@ -176,13 +210,14 @@ exercise the same UI-recorded rows through provider/staff controls.
   used; the 360×800 browser viewport is emulation only.
 - No HTTPS proxy/TLS certificate test was run. DNS, certificate issuance,
   public exposure and live HTTPS verification remain owner tasks.
-- Production SMTP delivery, staff MFA/provisioning and sensitive-action rate
-  limiting are not implemented. SMTP environment validation does not mean an
-  email adapter exists.
+- Production SMTP delivery and live sender verification remain unverified;
+  the SMTP transport and staff MFA/provisioning/rate-limit implementation
+  exist, but live email/TOTP/hosting behavior has not been accepted.
 
 ## Release assessment
 
-The local single-server Compose test package, application image, main synthetic
+The local single-server Compose test package, application image, account/security
+implementation and main synthetic
 UI journeys, and a separate-volume DB+media restore have passed. This remains
 an **incomplete local release candidate**, not production-ready and not
 permission to launch. Public launch still requires at least: production mail

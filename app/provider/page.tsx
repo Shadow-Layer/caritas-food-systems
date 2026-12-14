@@ -20,7 +20,7 @@ export default async function ProviderPage() {
       `select l.id,l.title,l.status,l.kind,l.withdrawn_at,l.confirmed_at,l.expires_at,
         c.phone,c.sms,c.whatsapp,c.phone_consent,c.sms_consent,c.whatsapp_consent,c.in_app_chat,
         (select le.reason from listing_events le where le.listing_id=l.id
-          and le.action in ('reject','material_edit','withdrawn')
+          and le.action='reject'
           order by le.created_at desc limit 1) as latest_feedback
        from listings l join listing_contacts c on c.listing_id=l.id
        where l.provider_id=$1 order by l.updated_at desc`,

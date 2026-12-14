@@ -1,17 +1,10 @@
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
-import { hashAuthToken, isSyntheticAuthEnabled } from "@/lib/authTokens";
+import { hashAuthToken } from "@/lib/authTokens";
+import { consumeRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
-  if (!isSyntheticAuthEnabled(
-    process.env.ENABLE_SYNTHETIC_AUTH,
-    process.env.DATABASE_URL,
-    process.env.NEXTAUTH_URL,
-    process.env.APP_ENV,
-  )) {
-    return NextResponse.json({ error: "Local synthetic recovery is unavailable." }, { status: 503 });
-  }
   let body: Record<string, unknown>;
   try {
     const parsed: unknown = await request.json();
@@ -26,6 +19,10 @@ export async function POST(request: Request) {
   const password = typeof body.password === "string" ? body.password : "";
   if (!/^[a-f0-9]{64}$/.test(token) || password.length < 12 || password.length > 128) {
     return NextResponse.json({ error: "Invalid recovery request." }, { status: 400 });
+  }
+  const rateLimit = await consumeRateLimit(`recovery-reset:${hashAuthToken(token)}`, 5, 900);
+  if (!rateLimit.allowed) {
+    return NextResponse.json({ error: "Too many recovery attempts." }, { status: 429 });
   }
   const passwordHash = await bcrypt.hash(password, 12);
   const client = await pool.connect();

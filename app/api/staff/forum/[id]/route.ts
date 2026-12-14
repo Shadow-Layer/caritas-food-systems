@@ -3,6 +3,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { canModerateForum } from "@/lib/policy/trust";
+import { isStaffMfaSatisfied } from "@/lib/account-security";
+import { isSyntheticAuthEnabled } from "@/lib/authTokens";
 
 export async function POST(
   request: Request,
@@ -13,6 +15,16 @@ export async function POST(
   const role = (session?.user as { role?: string } | undefined)?.role;
   if (!session?.user || !role || !canModerateForum(role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  const syntheticMode = isSyntheticAuthEnabled(
+    process.env.ENABLE_SYNTHETIC_AUTH,
+    process.env.DATABASE_URL,
+    process.env.NEXTAUTH_URL,
+    process.env.APP_ENV,
+  );
+  const mfaVerified = (session.user as { mfaVerified?: boolean }).mfaVerified;
+  if (!isStaffMfaSatisfied(role, mfaVerified, syntheticMode)) {
+    return NextResponse.json({ error: "MFA verification is required." }, { status: 403 });
   }
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {

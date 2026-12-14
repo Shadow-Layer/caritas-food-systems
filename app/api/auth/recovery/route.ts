@@ -2,16 +2,17 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { createAuthToken, isSyntheticAuthEnabled, isSyntheticTestEmail } from "@/lib/authTokens";
+import { isAllowedRegistrationEmail } from "@/lib/account-security";
+import { sendAuthMail } from "@/lib/mail";
+import { consumeRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
-  if (!isSyntheticAuthEnabled(
+  const syntheticMode = isSyntheticAuthEnabled(
     process.env.ENABLE_SYNTHETIC_AUTH,
     process.env.DATABASE_URL,
     process.env.NEXTAUTH_URL,
     process.env.APP_ENV,
-  )) {
-    return NextResponse.json({ error: "Local synthetic recovery is unavailable." }, { status: 503 });
-  }
+  );
   let body: Record<string, unknown>;
   try {
     const parsed: unknown = await request.json();
@@ -23,7 +24,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid JSON request." }, { status: 400 });
   }
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  if (isSyntheticTestEmail(email)) {
+  if (!isAllowedRegistrationEmail(email, syntheticMode ? "true" : "false")) {
+    return NextResponse.json({ message: "If the account exists, a recovery link has been captured." });
+  }
+  const rateLimit = await consumeRateLimit(`recovery:${email}`, 5, 900);
+  if (!rateLimit.allowed) {
+    return NextResponse.json({ message: "If the account exists, a recovery link has been captured." });
+  }
+  if (
+    isAllowedRegistrationEmail(email, syntheticMode ? "true" : "false") &&
+    (syntheticMode ? isSyntheticTestEmail(email) : true)
+  ) {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
@@ -48,14 +59,14 @@ export async function POST(request: Request) {
           process.env.NEXTAUTH_URL ?? "http://127.0.0.1:3000",
         );
         recoveryUrl.searchParams.set("token", token);
-        await client.query(
-          "insert into local_mail(id,recipient,kind,subject,body) values($1,$2,'recovery',$3,$4)",
-          [
-            randomUUID(),
-            email,
-            "Reset your Caritas synthetic account password",
-            `This fictional local account is not a real service. Reset it here: ${recoveryUrl.toString()}`,
-          ],
+        await sendAuthMail(
+          email,
+          "recovery",
+          syntheticMode ? "Reset your fictional Caritas account password" : "Reset your Caritas account password",
+          syntheticMode
+            ? "This fictional local account is not a real service. Reset it here:"
+            : "Reset your Caritas account:",
+          recoveryUrl.toString(),
         );
       }
       await client.query("COMMIT");

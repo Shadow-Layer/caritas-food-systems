@@ -5,6 +5,19 @@ import { pool } from "@/lib/db";
 import { randomUUID } from "node:crypto";
 import { canManageAssistedEnquiry } from "@/lib/policy/trust";
 import { parseOptionalTargetId } from "@/lib/policy/target-validation";
+import { isStaffMfaSatisfied } from "@/lib/account-security";
+import { isSyntheticAuthEnabled } from "@/lib/authTokens";
+
+function mfaSatisfied(session: unknown) {
+  const syntheticMode = isSyntheticAuthEnabled(
+    process.env.ENABLE_SYNTHETIC_AUTH,
+    process.env.DATABASE_URL,
+    process.env.NEXTAUTH_URL,
+    process.env.APP_ENV,
+  );
+  const user = (session as { user?: { role?: string; mfaVerified?: boolean } } | null)?.user;
+  return isStaffMfaSatisfied(user?.role, user?.mfaVerified, syntheticMode);
+}
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -12,6 +25,7 @@ export async function GET() {
   if (!session?.user || !role || !canManageAssistedEnquiry(role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  if (!mfaSatisfied(session)) return NextResponse.json({ error: "MFA verification is required." }, { status: 403 });
   const userId = (session.user as { id: string }).id;
   const result = await pool.query(
     `select id,listing_id,subject,authority_basis,status,outcome,created_at,closed_at
@@ -29,6 +43,7 @@ export async function POST(request: Request) {
   if (!session?.user || !role || !canManageAssistedEnquiry(role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  if (!mfaSatisfied(session)) return NextResponse.json({ error: "MFA verification is required." }, { status: 403 });
   const body = await request.json().catch(() => null);
   if (
     !body ||

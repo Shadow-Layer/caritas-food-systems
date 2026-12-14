@@ -1,16 +1,8 @@
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
-import { hashAuthToken, isSyntheticAuthEnabled } from "@/lib/authTokens";
+import { hashAuthToken } from "@/lib/authTokens";
 
 export async function GET(request: Request) {
-  if (!isSyntheticAuthEnabled(
-    process.env.ENABLE_SYNTHETIC_AUTH,
-    process.env.DATABASE_URL,
-    process.env.NEXTAUTH_URL,
-    process.env.APP_ENV,
-  )) {
-    return new Response("Local synthetic verification is unavailable.", { status: 503 });
-  }
   const token = new URL(request.url).searchParams.get("token") ?? "";
   if (!/^[a-f0-9]{64}$/.test(token)) return new Response("Invalid verification link.", { status: 400 });
   const client = await pool.connect();

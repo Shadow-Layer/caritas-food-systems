@@ -1,6 +1,47 @@
 import { test, expect } from "@playwright/test";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { Pool } from "pg";
+
+function testTotpCode(secret: string) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const char of secret) {
+    const value = alphabet.indexOf(char);
+    if (value < 0) throw new Error("Invalid test TOTP secret");
+    bits += value.toString(2).padStart(5, "0");
+  }
+  const bytes: number[] = [];
+  for (let index = 0; index + 8 <= bits.length; index += 8) {
+    bytes.push(parseInt(bits.slice(index, index + 8), 2));
+  }
+  const counter = Math.floor(Date.now() / 30000);
+  const message = Buffer.alloc(8);
+  message.writeBigUInt64BE(BigInt(counter));
+  const digest = createHmac("sha1", Buffer.from(bytes)).update(message).digest();
+  const offset = digest[digest.length - 1] & 0xf;
+  const value = ((digest[offset] & 0x7f) << 24 |
+    (digest[offset + 1] & 0xff) << 16 |
+    (digest[offset + 2] & 0xff) << 8 |
+    (digest[offset + 3] & 0xff)) >>> 0;
+  return (value % 1000000).toString().padStart(6, "0");
+}
+
+test("guest can use the offline synthetic map and drill down to an eligible listing", async ({ page }) => {
+  await page.goto("/map");
+  await expect(page.getByRole("heading", { name: "Synthetic discovery map" })).toBeVisible();
+  await expect(page.getByText("Illustrative synthetic ward overlays, not official boundaries.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Synthetic district and ward discovery map" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zoom out" })).toBeVisible();
+  await page.getByRole("combobox", { name: "District" }).selectOption("Rushinga");
+  await page.getByRole("combobox", { name: "Ward" }).selectOption("synthetic-rushinga-1");
+  await page.getByRole("combobox", { name: "Category" }).selectOption("goats");
+  await page.getByRole("button", { name: "Apply map filters" }).click();
+  await expect(page.getByRole("link", { name: "Fictional goat offer" })).toBeVisible();
+  await page.getByRole("link", { name: "Fictional goat offer" }).click();
+  await expect(page.getByRole("heading", { name: "Fictional goat offer" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("Leaflet");
+});
 
 test("guest can browse the mobile catalogue without a map", async ({ page }) => {
   const response = await page.goto("/catalogue");
@@ -54,6 +95,58 @@ test("invalid WhatsApp-only route shows explicit no-route state", async ({ brows
         phone_consent=false,sms_consent=false,whatsapp_consent=false,in_app_chat=true
        where listing_id='goat-1'`,
     );
+    await database.end();
+  }
+});
+
+test("staff can enroll and verify MFA through the account UI", async ({ browser }) => {
+  const database = new Pool({ connectionString: process.env.DATABASE_URL });
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    await page.goto("/auth/login");
+    await page.getByLabel("Email").fill("staff@example.test");
+    await page.getByLabel("Password").fill("fixture-only-password");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
+    await page.goto("/account");
+    await page.getByRole("button", { name: "Generate authenticator setup" }).click();
+    const secret = (await page.locator("code").first().textContent())?.trim() ?? "";
+    expect(secret).toMatch(/^[A-Z2-7]+$/);
+    await page.getByLabel("Verification code").fill(testTotpCode(secret));
+    await page.getByRole("button", { name: "Verify and enable MFA" }).click();
+    await expect(page.getByText("Staff MFA enabled.", { exact: true })).toBeVisible();
+  } finally {
+    await database.query(
+      "update users set totp_pending_secret=null,totp_secret=null,totp_enabled_at=null where email=$1",
+      ["staff@example.test"],
+    );
+    await context.close();
+    await database.end();
+  }
+});
+
+test("administrator provisions a staff account through the staff UI", async ({ browser }) => {
+  const database = new Pool({ connectionString: process.env.DATABASE_URL });
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    await page.goto("/auth/login");
+    await page.getByLabel("Email").fill("administrator@example.test");
+    await page.getByLabel("Password").fill("fixture-only-password");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL((url) => url.pathname === "/" || url.pathname === "/inbox");
+    await page.goto("/staff");
+    await expect(page.getByRole("heading", { name: "Provision staff account" })).toBeVisible();
+    await page.getByLabel("Name").fill("Fictional Provisioned Moderator");
+    await page.getByLabel("Email").fill("provisioned-moderator@example.test");
+    await page.getByLabel("Password").fill("fixture-only-password");
+    await page.getByLabel("Role").selectOption("review_moderator");
+    await page.getByRole("button", { name: "Provision staff" }).click();
+    await expect(page.getByText("Staff account provisioned.", { exact: true })).toBeVisible();
+  } finally {
+    await database.query("delete from users where email=$1", ["provisioned-moderator@example.test"]);
+    await context.close();
     await database.end();
   }
 });
@@ -418,6 +511,7 @@ test("navigation exposes only destinations for the signed-in role", async ({ pag
 });
 
 test("provider listing submission preserves goods price and quantity fields", async ({ browser }) => {
+  test.setTimeout(180_000);
   const providerContext = await browser.newContext();
   const provider = await providerContext.newPage();
   const guestContext = await browser.newContext();
@@ -484,7 +578,12 @@ test("provider listing submission preserves goods price and quantity fields", as
     const offerReview = staff.locator("article").filter({ hasText: offerId });
     const offerApprove = offerReview.locator("form").filter({ hasText: "Approve listing" });
     await offerApprove.getByLabel("Decision reason").fill("Synthetic initial review");
+    const initialApproval = staff.waitForResponse(
+      (response) => response.url().includes(`/api/staff/listings/${offerId}`) &&
+        response.request().method() === "POST",
+    );
     await offerApprove.getByRole("button", { name: "Approve listing" }).click();
+    expect((await initialApproval).ok()).toBeTruthy();
     await expect(offerReview).toContainText("PUBLISHED");
     await guest.goto(offerSearch);
     await expect(guest.getByRole("link", { name: offerTitle })).toBeVisible();
@@ -494,7 +593,12 @@ test("provider listing submission preserves goods price and quantity fields", as
 
     await provider.goto(`/provider/listings/${offerId}`);
     await provider.getByLabel("Title").fill("Corrected synthetic offer title");
+    const firstEdit = provider.waitForResponse(
+      (response) => response.url().includes(`/api/provider/listings/${offerId}`) &&
+        response.request().method() === "PATCH",
+    );
     await provider.getByRole("button", { name: "Save changes" }).click();
+    expect((await firstEdit).ok()).toBeTruthy();
     await expect(provider.getByRole("status")).toHaveText("Action completed.");
     await provider.goto(`/provider/listings/${offerId}`);
     await expect(provider.getByText("PENDING_CORRECTION", { exact: true })).toBeVisible();
@@ -509,7 +613,12 @@ test("provider listing submission preserves goods price and quantity fields", as
     await expect.poll(async () => (await guest.goto(`/catalogue/${offerId}`))?.status()).toBe(200);
     await provider.goto(`/provider/listings/${offerId}`);
     await provider.getByLabel("Title").fill("Synthetic listing requiring correction");
+    const secondEdit = provider.waitForResponse(
+      (response) => response.url().includes(`/api/provider/listings/${offerId}`) &&
+        response.request().method() === "PATCH",
+    );
     await provider.getByRole("button", { name: "Save changes" }).click();
+    expect((await secondEdit).ok()).toBeTruthy();
     await expect(provider.getByRole("status")).toHaveText("Action completed.");
     await provider.goto(`/provider/listings/${offerId}`);
     await expect(provider.getByText("PENDING_CORRECTION", { exact: true })).toBeVisible();
@@ -517,10 +626,15 @@ test("provider listing submission preserves goods price and quantity fields", as
     const correctionReview = staff.locator("article").filter({ hasText: offerId });
     const requestCorrection = correctionReview.locator("form").filter({ hasText: "Request correction" });
     await requestCorrection.getByLabel("Decision reason").fill("Synthetic correction feedback");
+    const correctionResponse = staff.waitForResponse(
+      (response) => response.url().includes(`/api/staff/listings/${offerId}`) &&
+        response.request().method() === "POST",
+    );
     await requestCorrection.getByRole("button", { name: "Request correction" }).click();
+    expect((await correctionResponse).ok()).toBeTruthy();
     await expect(correctionReview).toContainText("PENDING_CORRECTION");
     await provider.goto(`/provider/listings/${offerId}`);
-    await expect(provider.getByText("Synthetic correction feedback")).toBeVisible();
+    await expect(provider.getByText("Synthetic correction feedback")).toBeVisible({ timeout: 15_000 });
     expect((await guest.goto(`/catalogue/${offerId}`))?.status()).toBe(404);
 
     await provider.goto("/provider");
@@ -544,7 +658,12 @@ test("provider listing submission preserves goods price and quantity fields", as
     const serviceReview = staff.locator("article").filter({ hasText: serviceId });
     const serviceApprove = serviceReview.locator("form").filter({ hasText: "Approve listing" });
     await serviceApprove.getByLabel("Decision reason").fill("Synthetic service review");
+    const serviceApproval = staff.waitForResponse(
+      (response) => response.url().includes(`/api/staff/listings/${serviceId}`) &&
+        response.request().method() === "POST",
+    );
     await serviceApprove.getByRole("button", { name: "Approve listing" }).click();
+    expect((await serviceApproval).ok()).toBeTruthy();
     await expect(serviceReview).toContainText("PUBLISHED");
     await guest.goto(serviceSearch);
     await expect(guest.getByRole("link", { name: serviceTitle })).toBeVisible();
@@ -553,10 +672,20 @@ test("provider listing submission preserves goods price and quantity fields", as
     const servicePublished = staff.locator("article").filter({ hasText: serviceId });
     const reconfirm = servicePublished.locator("form").filter({ hasText: "Reconfirm listing" });
     await reconfirm.getByLabel("Decision reason").fill("Synthetic reconfirmation");
+    const reconfirmation = staff.waitForResponse(
+      (response) => response.url().includes(`/api/staff/listings/${serviceId}`) &&
+        response.request().method() === "POST",
+    );
     await reconfirm.getByRole("button", { name: "Reconfirm listing" }).click();
+    expect((await reconfirmation).ok()).toBeTruthy();
     await expect(reconfirm.getByRole("status")).toHaveText("Decision recorded.");
     await provider.goto(`/provider/listings/${serviceId}`);
+    const withdrawal = provider.waitForResponse(
+      (response) => response.url().includes(`/api/provider/listings/${serviceId}/withdraw`) &&
+        response.request().method() === "POST",
+    );
     await provider.getByRole("button", { name: "Withdraw listing" }).click();
+    expect((await withdrawal).ok()).toBeTruthy();
     await expect(provider.getByRole("status")).toHaveText("Action completed.");
     await expect.poll(async () => (await guest.goto(`/catalogue/${serviceId}`))?.status()).toBe(404);
   } finally {

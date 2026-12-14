@@ -22,3 +22,21 @@ input, select, textarea { width:100%; min-height:2.75rem; padding:.65rem; border
 .message-list time { color:#52606b; font-size:.875rem; }
 footer { padding:1.5rem 5vw; border-top:1px solid var(--line); background:white; }
 @media (max-width:600px) { .site-header { align-items:flex-start; } nav { gap:.5rem; } main { padding:1.25rem 4vw; } }
+
+.map-controls { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:.75rem; }
+.synthetic-map {
+  display:block;
+  width:100%;
+  max-height:32rem;
+  border:1px solid var(--line);
+  border-radius:.75rem;
+  background:#eef5ef;
+  touch-action:none;
+  cursor:grab;
+}
+.synthetic-map:active { cursor:grabbing; }
+.district-area { fill:#dbe8df; stroke:#7a9682; stroke-width:3; }
+.district-label { fill:#17324d; font-size:18px; font-weight:700; }
+.ward-area rect { fill:#fff; stroke:#6c7f70; stroke-width:2; }
+.ward-area text { fill:#17324d; font-size:14px; pointer-events:none; }
+.ward-area.selected rect { fill:#cfe7d7; stroke:#1f6f43; stroke-width:4; }

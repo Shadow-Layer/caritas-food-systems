@@ -4,6 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import WorkspaceMutationForm from "@/components/workspace-mutation-form";
+import { isStaffMfaSatisfied } from "@/lib/account-security";
+import { isSyntheticAuthEnabled } from "@/lib/authTokens";
 
 export default async function AssistedEnquiryPage({
   params,
@@ -17,6 +19,14 @@ export default async function AssistedEnquiryPage({
   }
   const role = (session.user as { role?: string }).role;
   if (role !== "support" && role !== "administrator") redirect("/catalogue");
+  const syntheticMode = isSyntheticAuthEnabled(
+    process.env.ENABLE_SYNTHETIC_AUTH,
+    process.env.DATABASE_URL,
+    process.env.NEXTAUTH_URL,
+    process.env.APP_ENV,
+  );
+  const mfaVerified = (session.user as { mfaVerified?: boolean }).mfaVerified;
+  if (!isStaffMfaSatisfied(role, mfaVerified, syntheticMode)) redirect("/account");
   const userId = (session.user as { id: string }).id;
   const result = await pool.query(
     `select id,listing_id,subject,authority_basis,status,outcome,created_at,closed_at

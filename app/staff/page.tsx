@@ -4,12 +4,23 @@ import { pool } from "@/lib/db";
 import { redirect } from "next/navigation";
 import WorkspaceMutationForm from "@/components/workspace-mutation-form";
 import Image from "next/image";
+import StaffProvisionForm from "@/components/staff-provision-form";
+import { isStaffMfaSatisfied } from "@/lib/account-security";
+import { isSyntheticAuthEnabled } from "@/lib/authTokens";
 
 export default async function StaffPage() {
   const session = await getServerSession(authOptions);
   const role = (session?.user as { role?: string } | undefined)?.role;
   if (!session?.user) redirect("/auth/login?callbackUrl=/staff");
   if (role !== "review_moderator" && role !== "administrator") redirect("/catalogue");
+  const syntheticMode = isSyntheticAuthEnabled(
+    process.env.ENABLE_SYNTHETIC_AUTH,
+    process.env.DATABASE_URL,
+    process.env.NEXTAUTH_URL,
+    process.env.APP_ENV,
+  );
+  const mfaVerified = (session.user as { mfaVerified?: boolean }).mfaVerified;
+  if (!isStaffMfaSatisfied(role, mfaVerified, syntheticMode)) redirect("/account");
   const [listings, reports, forumPosts, media] = await Promise.all([
     pool.query(
       `select id,title,status,category,ward_id,created_at from listings
@@ -37,6 +48,7 @@ export default async function StaffPage() {
     <section>
       <h1>Moderation workspace</h1>
       <p>Local synthetic moderation queue. Record a reason with each decision.</p>
+      {role === "administrator" && <StaffProvisionForm />}
       <h2>Listings</h2>
       {listings.rows.length === 0 ? <p>No listings awaiting review.</p> : (
         <div className="card-grid">

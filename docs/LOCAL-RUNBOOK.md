@@ -55,10 +55,11 @@ accounts. Verification and recovery links are recorded in PostgreSQL's
 be consumed only once. Provider registration is limited to wards marked
 synthetic by the imported fixture.
 
-Production account email delivery is not implemented: production configuration
-validates SMTP settings, but account routes do not send through an SMTP adapter.
-Production registration and recovery are therefore blocked. Production staff
-MFA/provisioning and sensitive-action rate limits are also not implemented.
+Production account email delivery uses the configured SMTP adapter and remains
+blocked until an owner-provided relay/sender is verified. Synthetic local mail
+capture is test-only. Production staff TOTP MFA, secure staff provisioning and
+DB-backed authentication/sensitive-action rate limits are implemented locally;
+live staff policy and authenticator verification remain owner tasks.
 Do not enable synthetic account registration or use local mail capture for real
 accounts.
 Account deactivation invalidates the application session, deactivates the provider
@@ -76,8 +77,9 @@ project before starting the browser suite.
 - `/api/ready` verifies environment configuration and database access; it returns HTTP 503 when not ready and sets `Cache-Control: no-store`.
 - Production startup configuration requires HTTPS, an operator-provided secret
   of at least 40 characters, `MAIL_ADAPTER=smtp`, and complete SMTP settings.
-  This validates configuration only; the SMTP sender adapter is not
-  implemented, so production account lifecycle is not ready. Synthetic auth
+  This validates configuration only; live SMTP delivery is not tested here.
+  The account lifecycle remains blocked until the owner sender is verified.
+  Synthetic auth
   and seed flags must be explicitly false.
 
 ## Freshness and media
@@ -86,16 +88,24 @@ project before starting the browser suite.
 - Invalid freshness values fail startup policy validation.
 - Listing photos are private/quarantined by default, limited to JPEG/PNG up to 5 MB, metadata-stripped, and public delivery requires staff approval plus public listing eligibility.
 
+## Offline synthetic map
+
+- `/map` uses a dependency-free SVG with pan, zoom and reset controls.
+- District/ward/category controls use the same public listing eligibility
+  projection as `/catalogue`; text discovery remains complete if the map is
+  unavailable.
+- Overlays are explicitly fictional and must not be presented as official
+  Rushinga/Mbire boundaries or precise locations.
+
 ## Single-server production Compose handoff
 
 The production stack is `docker-compose.production.yml`, separate from
 `docker-compose.test.yml`. It contains the standalone Next.js app, PostgreSQL
 16.11 Alpine, and a one-shot PostgreSQL migration service. Node 20.20 Alpine is
 the app base. There is no separate worker, scheduler, object-store, or mail
-container in the package. SMTP delivery is not implemented; until an adapter
-is added and verified, production registration and recovery must remain
-disabled. A future adapter would require an owner-approved outbound relay and
-sender configuration.
+container in the package. SMTP delivery uses an application transport and
+requires an owner-approved outbound relay and sender configuration. Production
+registration/recovery remain blocked until live delivery is verified.
 
 The app publishes only `127.0.0.1:3000`; PostgreSQL has no host-published
 port. Both services use a private bridge network. Persistent named volumes
@@ -145,7 +155,7 @@ monitoring, disk, SMTP and secret-rotation guidance in
 application with public discovery, a protected user route and approved versus
 quarantined media; row counts alone are insufficient.
 
-No hosting, staff MFA/provisioning, production mail delivery, production rate
-limits, application GIS map, privacy or retention authority, authoritative ward
+No hosting, live SMTP delivery verification, live staff MFA acceptance,
+application GIS map, privacy or retention authority, authoritative ward
 coverage, SD-11 decision, or public pilot permission is established by this
 container package.

@@ -16,7 +16,7 @@ async function main() {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query("TRUNCATE messages, conversations, chat_requests, assisted_enquiries, forum_posts, private_reports, reviews, listing_events, listing_contacts, listings, providers, users, wards, ward_register_imports RESTART IDENTITY CASCADE");
+    await client.query("TRUNCATE messages, conversations, chat_requests, assisted_enquiries, forum_posts, private_reports, reviews, listing_events, listing_contacts, listings, providers, users, wards, ward_register_imports, auth_tokens, local_mail, auth_attempt_windows RESTART IDENTITY CASCADE");
 
     await client.query(
       `INSERT INTO ward_register_imports(version,source,rights,status,row_count)
@@ -41,7 +41,7 @@ async function main() {
 
     const passwordHash = await bcrypt.hash("fixture-only-password", 12);
     await client.query(
-      "INSERT INTO users (id,email,password_hash,name,role) VALUES ('buyer-1','buyer@example.test',$1,'Fictional Buyer','buyer'),('provider-1','provider@example.test',$1,'Fictional Provider','provider'),('provider-user-2','provider-two@example.test',$1,'Fictional Second Provider','provider'),('staff-1','staff@example.test',$1,'Fictional Moderator','review_moderator'),('support-1','support@example.test',$1,'Fictional Support Worker','support')",
+      "INSERT INTO users (id,email,password_hash,name,role) VALUES ('buyer-1','buyer@example.test',$1,'Fictional Buyer','buyer'),('provider-1','provider@example.test',$1,'Fictional Provider','provider'),('provider-user-2','provider-two@example.test',$1,'Fictional Second Provider','provider'),('staff-1','staff@example.test',$1,'Fictional Moderator','review_moderator'),('support-1','support@example.test',$1,'Fictional Support Worker','support'),('administrator-1','administrator@example.test',$1,'Fictional Administrator','administrator')",
       [passwordHash],
     );
     await client.query(

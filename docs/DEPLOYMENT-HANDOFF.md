@@ -22,8 +22,9 @@ separate scheduler, or object-store service. Named volumes persist DB and
 media through container recreation. Container logs are bounded to 10 MiB and
 five files. Images are version-pinned; operators should record their resolved
 digests for each release. This is a technical single-server package, not a
-production account service: SMTP delivery, staff MFA/provisioning and
-production rate limits are not implemented.
+production account service: live SMTP delivery and owner staff-policy acceptance
+remain unverified. SMTP transport, staff TOTP MFA, provisioning and database-backed
+rate limits are implemented locally.
 
 ## Deploy and operate
 
@@ -66,10 +67,9 @@ runtime services.
   `Secure`, `HttpOnly`, and appropriate `SameSite` authentication cookies
   using the actual proxy/TLS route. Verify the app cannot be reached from
   outside the host except through the proxy.
-- Do not enable live registration or recovery. Although the template accepts
-  SMTP settings, account email delivery is not implemented or tested. An
-  owner-approved SMTP relay and sender would be external dependencies after
-  an application sender adapter is implemented.
+- Do not enable live registration or recovery until the owner-approved SMTP
+  relay/sender is configured and verified. Staff TOTP and provisioning are
+  implemented but require live owner policy verification.
 
 ## Backup, restore and recovery
 

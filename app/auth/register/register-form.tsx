@@ -4,7 +4,7 @@ import { useState } from "react";
 
 type SyntheticWard = { id: string; district: string; label: string };
 
-export default function RegisterForm({ wards }: { wards: SyntheticWard[] }) {
+export default function RegisterForm({ wards, syntheticMode }: { wards: SyntheticWard[]; syntheticMode: boolean }) {
   const [role, setRole] = useState("buyer");
   const [error, setError] = useState("");
   const [complete, setComplete] = useState(false);
@@ -13,16 +13,18 @@ export default function RegisterForm({ wards }: { wards: SyntheticWard[] }) {
     return (
       <section className="card">
         <h1>Check your local mail</h1>
-        <p>A verification link has been captured for this fictional account.</p>
-        <p>Only synthetic @example.test accounts can register in this local environment.</p>
+        <p>A verification link was delivered or captured for this account.</p>
+        {syntheticMode && <p>Synthetic @example.test accounts are restricted to isolated local testing.</p>}
       </section>
     );
   }
 
   return (
     <section className="card">
-      <h1>Create a synthetic account</h1>
-      <p>Local testing only. Real accounts and email delivery are not enabled.</p>
+      <h1>{syntheticMode ? "Create a synthetic account" : "Create an account"}</h1>
+      <p>{syntheticMode
+        ? "Local testing only. Real accounts and email delivery are not enabled."
+        : "Use an approved real email address. Provider ward availability depends on the verified register."}</p>
       <form
         onSubmit={async (event) => {
           event.preventDefault();
@@ -64,7 +66,7 @@ export default function RegisterForm({ wards }: { wards: SyntheticWard[] }) {
             <label>
               Ward
               <select name="wardId" required defaultValue="">
-                <option value="" disabled>Select a synthetic ward</option>
+                <option value="" disabled>Select a ward</option>
                 {wards.map((ward) => (
                   <option key={ward.id} value={ward.id}>{ward.district} — {ward.label}</option>
                 ))}

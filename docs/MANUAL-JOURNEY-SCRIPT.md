@@ -13,6 +13,9 @@ Actor: anonymous guest. Setup: clean migrated/seeded local database.
 3. Open a current fictional goat offer and find the synthetic livestock service.
 4. Expected: ward, quantity/unit, optional dated asking price, freshness,
    service area and availability are visible; private contact values are absent.
+5. Optionally open `/map`. Zoom, pan or reset it; select Rushinga, synthetic ward
+   1 and goats. The result must open through the same eligible public listing.
+   The map overlay is explicitly synthetic and is never required for catalogue discovery.
 
 Failure: no match must be described as unknown coverage, not zero coverage.
 These fixture wards are not authoritative and do not demonstrate full district

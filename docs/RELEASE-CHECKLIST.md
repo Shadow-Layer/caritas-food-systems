@@ -9,9 +9,9 @@ public-release authority.
 ## Local technical verification
 
 - [x] Clean synthetic Compose startup with empty project volumes, migrations, explicit fictional seed, production-built app image and schema-aware readiness.
-- [x] Unit tests: 47 passed, 0 skipped (`npm test`).
+- [x] Unit tests: 53 passed, 0 skipped (`npm test`).
 - [x] PostgreSQL integration tests: 5 passed against the disposable PostgreSQL 16 `caritas-release` project; the latest run reused its already-seeded volume (`npm run test:integration`).
-- [x] Browser journeys: 18 passed against the rebuilt app, including visible UI registration/recovery, listing submission/moderation, chat, assisted cases, reviews/reports/forum, photo quarantine, and reachability of older quarantined media beyond 100 newer rows (`npm run test:e2e -- --workers=1`, Chromium at 360×800).
+- [x] Browser journeys: 21 passed against the rebuilt app, including visible UI registration/recovery, staff MFA/provisioning, listing submission/moderation, chat, assisted cases, reviews/reports/forum, photo quarantine, older-quarantine reachability, and the offline synthetic map (`npm run test:e2e -- --workers=1`, Chromium at 360×800).
 - [x] Lint and type-check (`npm run lint`; `npm run type-check`). Lint reports the existing `next lint` deprecation notice, with no lint errors.
 - [x] Production image build succeeded with Next.js 15.5.29; runtime image runs as non-root `node`.
 - [x] Fresh stack liveness/readiness smoke; `/api/ready`, `/catalogue` and public listing detail returned HTTP 200.
@@ -29,11 +29,11 @@ public-release authority.
 
 ## Open before public/live readiness
 
-- [ ] Production account registration, verification and recovery delivery: local synthetic mail capture works, but an SMTP sender adapter is not implemented. Do not use production accounts.
-- [ ] Production staff MFA, secure staff provisioning and authentication/sensitive-action rate limits.
+- [ ] Production account SMTP delivery and live sender verification: SMTP transport is implemented and production configuration is fail-closed; no live relay or email delivery was verified.
+- [ ] Production staff MFA acceptance: TOTP enrollment, encrypted secrets, staff provisioning and MFA-gated privileged mutations are implemented and browser-tested; live staff provisioning and authenticator policy remain to verify in the owner environment.
 - [ ] Operational logging/retention controls, scheduler/monitoring and incident/recovery operations.
 - [x] Optional-media UI and technical pipeline: private storage, metadata stripping, quarantine, staff approval and withdrawal are browser-tested; approved storage/retention/operational policy remains open.
-- [ ] Interactive application GIS map is not implemented. Text/list discovery remains independent of a map; credited district boundaries and synthetic ward overlays are still required before map work.
+- [ ] Authoritative application GIS remains blocked. A dependency-free synthetic SVG map with pan/zoom and ward-level drill-down is implemented and browser-tested; text/list discovery remains independent. Real district boundaries and a verified ward register require rights/provenance approval.
 - [ ] Complete authoritative ward register for Rushinga and Mbire, verified provenance/rights, and evidence of coverage; the two local wards are fictional fixtures.
 - [ ] Owner-approved SD-11 withdrawal/no-route/cache policy; the local channel-only behavior is provisional.
 - [ ] Named institutional sponsor, receiving entity, accountable roles and acceptance authority.

@@ -20,6 +20,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Link href="/" className="brand">Caritas Food Systems</Link>
           <nav aria-label="Primary">
             <Link href="/catalogue">Catalogue</Link>
+            <Link href="/map">Map</Link>
             {session?.user ? (
               <>
                 <Link href="/account">Account</Link>

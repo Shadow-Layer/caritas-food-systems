@@ -20,7 +20,7 @@ export default async function ProviderListingPage({
     `select l.*,c.phone,c.sms,c.whatsapp,c.phone_consent,c.sms_consent,c.whatsapp_consent,c.in_app_chat,
       w.district,w.label as ward_label,
       (select le.reason from listing_events le where le.listing_id=l.id
-       and le.action in ('reject','material_edit')
+       and le.action='reject'
        order by le.created_at desc limit 1) as rejection_reason
      from listings l
      join providers p on p.id=l.provider_id

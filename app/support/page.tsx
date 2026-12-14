@@ -3,12 +3,22 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import EnquiryCreateForm from "./enquiry-create-form";
+import { isStaffMfaSatisfied } from "@/lib/account-security";
+import { isSyntheticAuthEnabled } from "@/lib/authTokens";
 
 export default async function SupportPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/auth/login?callbackUrl=/support");
   const role = (session.user as { role?: string }).role;
   if (role !== "support" && role !== "administrator") redirect("/catalogue");
+  const syntheticMode = isSyntheticAuthEnabled(
+    process.env.ENABLE_SYNTHETIC_AUTH,
+    process.env.DATABASE_URL,
+    process.env.NEXTAUTH_URL,
+    process.env.APP_ENV,
+  );
+  const mfaVerified = (session.user as { mfaVerified?: boolean }).mfaVerified;
+  if (!isStaffMfaSatisfied(role, mfaVerified, syntheticMode)) redirect("/account");
   const userId = (session.user as { id: string }).id;
   const enquiries = await pool.query(
     `select id,subject,listing_id,authority_basis,status,outcome,created_at

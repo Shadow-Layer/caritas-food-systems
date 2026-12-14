@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 export default function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -21,6 +22,7 @@ export default function LoginForm({ callbackUrl }: { callbackUrl: string }) {
           const result = await signIn("credentials", {
             email,
             password,
+            mfaCode,
             redirect: false,
             callbackUrl,
           });
@@ -30,6 +32,7 @@ export default function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       >
         <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
+        <label>Staff MFA code (required for staff)<input name="mfaCode" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} /></label>
         {error && <p className="error">{error}</p>}
         <button type="submit" disabled={!ready}>Sign in</button>
       </form>

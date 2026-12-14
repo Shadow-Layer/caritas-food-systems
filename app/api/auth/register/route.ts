@@ -2,17 +2,18 @@ import bcrypt from "bcryptjs";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
-import { createAuthToken, isSyntheticAuthEnabled, isSyntheticTestEmail } from "@/lib/authTokens";
+import { createAuthToken, isSyntheticAuthEnabled } from "@/lib/authTokens";
+import { getRegistrationWardStatus, isAllowedRegistrationEmail } from "@/lib/account-security";
+import { sendAuthMail } from "@/lib/mail";
+import { consumeRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
-  if (!isSyntheticAuthEnabled(
+  const syntheticMode = isSyntheticAuthEnabled(
     process.env.ENABLE_SYNTHETIC_AUTH,
     process.env.DATABASE_URL,
     process.env.NEXTAUTH_URL,
     process.env.APP_ENV,
-  )) {
-    return NextResponse.json({ error: "Synthetic registration is local-only." }, { status: 503 });
-  }
+  );
   let body: Record<string, unknown>;
   try {
     const parsed: unknown = await request.json();
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   const wardId = typeof body.wardId === "string" ? body.wardId : "";
   const providerType = typeof body.providerType === "string" ? body.providerType : "";
   if (
-    !isSyntheticTestEmail(email) ||
+    !isAllowedRegistrationEmail(email, syntheticMode ? "true" : "false") ||
     !name ||
     name.length > 100 ||
     password.length < 12 ||
@@ -40,7 +41,11 @@ export async function POST(request: Request) {
     (role === "provider" &&
       (!providerName || providerName.length > 160 || !wardId || !["goods", "services"].includes(providerType)))
   ) {
-    return NextResponse.json({ error: "Enter valid synthetic account details." }, { status: 400 });
+    return NextResponse.json({ error: "Enter valid account details." }, { status: 400 });
+  }
+  const rateLimit = await consumeRateLimit(`register:${email}`, 10, 3600);
+  if (!rateLimit.allowed) {
+    return NextResponse.json({ error: "Too many registration attempts." }, { status: 429 });
   }
 
   const client = await pool.connect();
@@ -49,11 +54,12 @@ export async function POST(request: Request) {
   try {
     await client.query("BEGIN");
     if (role === "provider") {
+      const wardStatus = getRegistrationWardStatus(syntheticMode);
       const ward = await client.query(
         `select w.id from wards w
          join ward_register_imports i on i.version=w.import_version
-         where w.id=$1 and i.status='synthetic'`,
-        [wardId],
+         where w.id=$1 and i.status=$2`,
+        [wardId, wardStatus],
       );
       if (!ward.rows[0]) {
         await client.query("ROLLBACK");
@@ -83,17 +89,17 @@ export async function POST(request: Request) {
       process.env.NEXTAUTH_URL ?? "http://127.0.0.1:3000",
     );
     verificationUrl.searchParams.set("token", token);
-    await client.query(
-      "insert into local_mail(id,recipient,kind,subject,body) values($1,$2,'verification',$3,$4)",
-      [
-        randomUUID(),
-        email,
-        "Verify your Caritas synthetic account",
-        `This fictional local account is not a real service. Verify it here: ${verificationUrl.toString()}`,
-      ],
+    await sendAuthMail(
+      email,
+      "verification",
+      syntheticMode ? "Verify your fictional Caritas account" : "Verify your Caritas account",
+      syntheticMode
+        ? "This fictional local account is not a real service. Verify it here:"
+        : "Verify your Caritas account:",
+      verificationUrl.toString(),
     );
     await client.query("COMMIT");
-    return NextResponse.json({ message: "Check your local mail for a verification link." }, { status: 201 });
+    return NextResponse.json({ message: "Check the configured mail channel for a verification link." }, { status: 201 });
   } catch (error) {
     await client.query("ROLLBACK");
     if ((error as { code?: string }).code === "23505") {

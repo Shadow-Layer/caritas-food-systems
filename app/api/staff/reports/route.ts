@@ -3,6 +3,19 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { canTriageReport } from "@/lib/policy/trust";
+import { isStaffMfaSatisfied } from "@/lib/account-security";
+import { isSyntheticAuthEnabled } from "@/lib/authTokens";
+
+function mfaSatisfied(session: unknown) {
+  const syntheticMode = isSyntheticAuthEnabled(
+    process.env.ENABLE_SYNTHETIC_AUTH,
+    process.env.DATABASE_URL,
+    process.env.NEXTAUTH_URL,
+    process.env.APP_ENV,
+  );
+  const user = (session as { user?: { role?: string; mfaVerified?: boolean } } | null)?.user;
+  return isStaffMfaSatisfied(user?.role, user?.mfaVerified, syntheticMode);
+}
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -10,6 +23,7 @@ export async function GET() {
   if (!session?.user || !role || !canTriageReport(role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  if (!mfaSatisfied(session)) return NextResponse.json({ error: "MFA verification is required." }, { status: 403 });
   const result = await pool.query(
     "select id,provider_id,listing_id,body,status,created_at from private_reports where status!='CLOSED' order by created_at",
   );
@@ -22,6 +36,7 @@ export async function POST(request: Request) {
   if (!session?.user || !role || !canTriageReport(role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  if (!mfaSatisfied(session)) return NextResponse.json({ error: "MFA verification is required." }, { status: 403 });
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Invalid triage" }, { status: 400 });
